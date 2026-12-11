@@ -11,7 +11,6 @@ export interface AuthSession {
 
 const OTP_TTL_MS = 15 * 60_000;
 const SESSION_TTL_MS = 15 * 60_000;
-const OTP_MAX_ATTEMPTS = 5;
 
 function validTelegramId(value: string): boolean {
   return /^\d{5,20}$/.test(value);
@@ -52,7 +51,6 @@ export class AuthStore {
         telegram_id TEXT NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
         otp_hash TEXT NOT NULL UNIQUE,
         expires_at INTEGER NOT NULL,
-        attempts INTEGER NOT NULL DEFAULT 0,
         used_at INTEGER
       );
       CREATE TABLE IF NOT EXISTS sessions (
@@ -141,13 +139,9 @@ export class AuthStore {
     if (!/^\d{8}$/.test(code)) return null;
     const now = Date.now();
     const row = this.db.prepare(
-      'SELECT id, telegram_id, attempts FROM otp_challenges WHERE otp_hash=? AND expires_at>? AND used_at IS NULL',
-    ).get(this.digest(code), now) as { id: string; telegram_id: string; attempts: number } | undefined;
+      'SELECT id, telegram_id FROM otp_challenges WHERE otp_hash=? AND expires_at>? AND used_at IS NULL',
+    ).get(this.digest(code), now) as { id: string; telegram_id: string } | undefined;
     if (!row) return null;
-    if (row.attempts >= OTP_MAX_ATTEMPTS) {
-      this.db.prepare('DELETE FROM otp_challenges WHERE id=?').run(row.id);
-      return null;
-    }
     this.db.prepare('UPDATE otp_challenges SET used_at=? WHERE id=? AND used_at IS NULL').run(now, row.id);
     const user = this.db.prepare('SELECT role, active FROM users WHERE telegram_id=?').get(row.telegram_id) as { role: UserRole; active: number } | undefined;
     if (!user || user.active !== 1) return null;
