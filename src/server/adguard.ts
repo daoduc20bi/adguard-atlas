@@ -5,9 +5,8 @@ import { parseTimeNs, type RawEntry } from './classify';
 import type { InstanceConfig } from './config';
 
 /**
- * The one request this application ever makes to AdGuard Home (section 7 of the
- * specification). The account it uses could also change settings, so the method
- * and path are constants and a test pins them.
+ * Query-log request constants. Aggregate-only public device counters use the
+ * separate /control/stats and /control/clients endpoints, never /control/querylog.
  */
 export const QUERYLOG_METHOD = 'GET';
 export const QUERYLOG_PATH = '/control/querylog';
@@ -50,6 +49,67 @@ export class AdGuardClient {
     this.base = new URL(instance.url);
     this.authorization =
       'Basic ' + Buffer.from(`${instance.user}:${instance.password}`, 'utf8').toString('base64');
+  }
+
+  /** Aggregate-only client counters from AGH statistics; never reads /control/querylog. */
+  async fetchTopDeviceCounts(publicIds: string[]): Promise<Record<string, number>> {
+    const [statsRaw, clientsRaw] = await Promise.all([
+      this.fetchJson('/control/stats'),
+      this.fetchJson('/control/clients'),
+    ]);
+    const stats = statsRaw as { top_clients?: Array<Record<string, number>> };
+    const clientList = clientsRaw as { clients?: Array<{ name?: string; ids?: string[]; ip_addrs?: string[] }> };
+    const byAddress = new Map<string, number>();
+    for (const row of stats.top_clients ?? []) {
+      for (const [address, count] of Object.entries(row)) {
+        if (typeof count === 'number' && Number.isFinite(count)) byAddress.set(address, (byAddress.get(address) ?? 0) + count);
+      }
+    }
+    const result: Record<string, number> = {};
+    for (const id of publicIds) result[id] = 0;
+    for (const client of clientList.clients ?? []) {
+      const name = client.name?.trim() ?? '';
+      if (!Object.hasOwn(result, name)) continue;
+      for (const address of new Set([...(client.ids ?? []), ...(client.ip_addrs ?? [])])) {
+        result[name] = (result[name] ?? 0) + (byAddress.get(address) ?? 0);
+      }
+    }
+    return result;
+  }
+
+  private fetchJson(pathname: string): Promise<unknown> {
+    const secure = this.base.protocol === 'https:';
+    const path = this.base.pathname.replace(/\/+$/, '') + pathname;
+    return new Promise((resolve, reject) => {
+      const options: https.RequestOptions = {
+        method: 'GET',
+        hostname: this.base.hostname.replace(/^\[|\]$/g, ''),
+        port: this.base.port || (secure ? 443 : 80),
+        path,
+        headers: { Authorization: this.authorization, Accept: 'application/json' },
+        timeout: this.timeoutMs,
+        ...(secure ? { rejectUnauthorized: !this.instance.insecureTls } : {}),
+      };
+      const req = (secure ? https : http).request(options, (res) => {
+        const status = res.statusCode ?? 0;
+        if (status !== 200) { res.resume(); reject(new AdGuardError(status === 401 || status === 403 ? 'unauthorized' : 'http', `Unexpected answer: HTTP ${status}`)); return; }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on('data', (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > 4 * 1024 * 1024) { req.destroy(new AdGuardError('bad_response', 'Statistics answer is too large')); return; }
+          chunks.push(chunk);
+        });
+        res.on('error', (err) => reject(toError(err)));
+        res.on('end', () => {
+          try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown); }
+          catch { reject(new AdGuardError('bad_response', 'Statistics answer is not valid JSON')); }
+        });
+      });
+      req.on('timeout', () => req.destroy(new AdGuardError('timeout', `No answer within ${Math.round(this.timeoutMs / 1000)} s`)));
+      req.on('error', (err) => reject(toError(err)));
+      req.end();
+    });
   }
 
   /** F1: `GET /control/querylog`, newest entries first. */
@@ -159,6 +219,7 @@ export class Poller {
   private failures = 0;
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
+  private generation = 0;
   private status: InstanceStatus;
 
   constructor(
@@ -173,14 +234,20 @@ export class Poller {
   }
 
   start(): void {
+    if (!this.stopped && this.timer) return;
     this.stopped = false;
+    this.generation++;
     void this.loop();
   }
 
   stop(): void {
     this.stopped = true;
+    this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.watermark = null;
+    this.seen.clear();
+    this.failures = 0;
   }
 
   /** How long to wait before the next poll: the interval, doubled per consecutive failure. */
@@ -207,12 +274,15 @@ export class Poller {
 
   /** One poll. Never throws: a failure becomes a status. */
   async tick(): Promise<void> {
+    const generation = this.generation;
     try {
       const fresh = await this.collect();
+      if (this.stopped || generation !== this.generation) { this.watermark = null; this.seen.clear(); return; }
       this.failures = 0;
       this.setStatus({ name: this.options.name, state: 'ok', lastOk: Date.now() });
       if (fresh.length > 0) this.options.onEntries(fresh);
     } catch (err) {
+      if (this.stopped || generation !== this.generation) return;
       this.failures++;
       const message = err instanceof AdGuardError ? err.message : 'Unexpected error while polling';
       this.setStatus({ name: this.options.name, state: 'error', message, lastOk: this.status.lastOk });

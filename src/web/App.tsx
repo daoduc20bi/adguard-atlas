@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import type { ClientConfig } from '../shared/types';
 import { Footer, KioskCaption, Notices, problems, TopBar } from './components/Chrome';
 import { Icon } from './components/bits';
 import { SidePanel, StatsPanel } from './components/Panels';
+import { AdminPanel } from './components/AdminPanel';
+import { PublicDevices } from './components/PublicDevices';
 import { remember, type UrlOptions } from './config';
 import type { Padding } from './map/AtlasMap';
 import { MapView } from './MapView';
@@ -41,7 +43,32 @@ export function App({ store, config, initialUrl }: Props) {
   const wide = useMedia(WIDE);
   const [kiosk, setKiosk] = useState(initialUrl.kiosk);
   const [tab, setTab] = useState<'feed' | 'stats'>('feed');
+  const [authState, setAuthState] = useState<'checking' | 'required' | 'ready'>('checking');
+  const [authRole, setAuthRole] = useState<'user' | 'admin' | null>(null);
+  const [otp, setOtp] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
   const bare = kiosk && initialUrl.bare;
+
+  useEffect(() => {
+    if (config.mode === 'demo') { setAuthState('ready'); return; }
+    let active = true;
+    fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async (r) => { if (!active) return; if (!r.ok) { setAuthState('required'); return; } const identity = await r.json() as { role?: 'user' | 'admin' }; if (!active) return; setAuthRole(identity.role === 'admin' ? 'admin' : 'user'); setAuthState('ready'); })
+      .catch(() => { if (active) setAuthState('required'); });
+    return () => { active = false; };
+  }, [config.mode]);
+
+  const submitOtp = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setAuthBusy(true); setAuthError('');
+    try {
+      const response = await fetch('/api/auth/verify', { method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: otp }) });
+      if (!response.ok) throw new Error(response.status === 429 ? 'Quá nhiều lần thử. Hãy đợi 15 phút.' : 'OTP không đúng hoặc đã hết hạn.');
+      window.location.reload();
+    } catch (error) { setAuthError(error instanceof Error ? error.message : 'Không thể xác thực.'); }
+    finally { setAuthBusy(false); }
+  };
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = snap.theme;
@@ -106,6 +133,21 @@ export function App({ store, config, initialUrl }: Props) {
   const panel = { store, snap, windowMinutes: config.windowMinutes, privacyForced: config.privacyForced };
   const issues = problems(snap, config);
 
+  if (config.mode === 'live' && authState !== 'ready') {
+    return <main className="auth-screen"><PublicDevices /><form className="auth-card" onSubmit={submitOtp}>
+      <p className="auth-eyebrow">ADGUARD ATLAS · PRIVATE ACCESS</p>
+      <h1>{authState === 'checking' ? 'Checking session' : 'Telegram OTP sign-in'}</h1>
+      {authState === 'checking' ? <p>Đang kiểm tra phiên đăng nhập…</p> : <>
+        <p>Gửi lệnh <code>/otp</code> cho Telegram Bot đã đăng ký. Nhập mã 8 chữ số bot gửi cho bạn.</p>
+        <label htmlFor="atlas-otp">One-time password</label>
+        <input id="atlas-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={otp} onChange={(e) => setOtp(e.target.value)} required />
+        {authError && <p className="auth-error" role="alert">{authError}</p>}
+        <button type="submit" disabled={authBusy || otp.length !== 8}>{authBusy ? 'Verifying…' : 'Sign in'}</button>
+        <small>OTP có hiệu lực 15 phút, dùng một lần. Phiên đăng nhập cũng hết hạn sau 15 phút.</small>
+      </>}
+    </form></main>;
+  }
+
   return (
     <div className="app" data-kiosk={kiosk} data-tab={tab} data-mode={config.mode}>
       <MapView
@@ -130,6 +172,8 @@ export function App({ store, config, initialUrl }: Props) {
       ) : (
         <>
           <TopBar store={store} snap={snap} config={config} onKiosk={() => toggleKiosk(true)} />
+          {config.mode === 'live' && <div className="public-devices-authenticated"><PublicDevices /></div>}
+          {config.mode === 'live' && <button className="auth-logout" type="button" onClick={async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); window.location.reload(); }}>Sign out</button>}
           <nav className="tabs" aria-label="Panels">
             <button type="button" aria-pressed={tab === 'feed'} onClick={() => setTab('feed')}>
               Feed
@@ -138,6 +182,7 @@ export function App({ store, config, initialUrl }: Props) {
               Counters
             </button>
           </nav>
+          {authRole === 'admin' && <AdminPanel />}
           <StatsPanel {...panel} />
           <SidePanel {...panel} />
           <Footer store={store} snap={snap} config={config} />

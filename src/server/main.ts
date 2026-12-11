@@ -8,6 +8,8 @@ import { log, setLogLevel } from './log';
 import { Pipeline } from './pipeline';
 import { Masker } from './privacy';
 import { EventWindow } from './window';
+import { AuthStore } from './auth';
+import { TelegramBot } from './telegram';
 
 async function main(): Promise<void> {
   let config: Config;
@@ -61,7 +63,12 @@ async function main(): Promise<void> {
     ignoreDomains: config.ignoreDomains,
   });
 
+  const auth = new AuthStore(config.authDbPath, config.authPepper, config.adminTelegramIds);
+  const telegram = new TelegramBot({ token: config.telegramBotToken, webhookSecret: config.telegramWebhookSecret, auth });
   const pollers: Poller[] = [];
+  const aghClients = config.instances.map((instance) => new AdGuardClient(instance));
+  const publicIds = ['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'];
+  let pollingActive = false;
   const status = (): ServerStatus => ({
     instances: pollers.map((p) => p.currentStatus),
     geoip: geo !== undefined,
@@ -71,6 +78,25 @@ async function main(): Promise<void> {
     staticDir,
     clientConfig,
     stream: { snapshot: () => ({ now: Date.now(), events: window.snapshot(), status: status() }) },
+    auth,
+    telegram,
+    trustProxyHeaders: config.trustProxyHeaders,
+    publicTopDevices: async () => {
+      const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds)));
+      return Object.fromEntries(publicIds.map((id) => [id, perInstance.reduce((sum, counts) => sum + (counts[id] ?? 0), 0)]));
+    },
+    onAuthorizedStreamsChanged: (count) => {
+      if (count > 0 && !pollingActive) {
+        pollingActive = true;
+        for (const poller of pollers) poller.start();
+        log.info('authorized viewer connected; query-log polling enabled');
+      } else if (count === 0 && pollingActive) {
+        pollingActive = false;
+        for (const poller of pollers) poller.stop();
+        window.clear();
+        log.info('no authorized viewers; query-log polling stopped and in-memory window cleared');
+      }
+    },
     health: () => ({
       status: 'ok',
       mode: 'live',
@@ -81,18 +107,16 @@ async function main(): Promise<void> {
     }),
   });
 
-  for (const instance of config.instances) {
-    const poller = new Poller(new AdGuardClient(instance), {
+  for (const [index, instance] of config.instances.entries()) {
+    const poller = new Poller(aghClients[index]!, {
       name: instance.name,
       intervalMs: config.pollIntervalMs,
       onEntries: (entries) => {
+        if (!pollingActive) return;
         const events = pipeline.process(instance.name, entries);
         if (events.length === 0) return;
         window.push(events);
         app.broadcast('events', events);
-        if (config.logLevel === 'debug') {
-          for (const e of events) log.debug(`${e.instance} ${e.client} ${e.domain} ${e.cls}`);
-        }
       },
       onStatus: (s) => {
         if (s.state === 'error') log.warn(`instance "${s.name}": ${s.message}`);
@@ -103,10 +127,11 @@ async function main(): Promise<void> {
     pollers.push(poller);
   }
 
-  listen(app, config.port, `polling ${pollers.length} AdGuard Home instance(s) every ${config.pollIntervalMs} ms`, () => {
+  listen(app, config.port, `OTP-protected Atlas; polling is idle until an authorized viewer connects`, () => {
     for (const p of pollers) p.stop();
+    window.clear();
+    auth.close();
   });
-  for (const p of pollers) p.start();
 }
 
 function uptime(startedAt: number): number {

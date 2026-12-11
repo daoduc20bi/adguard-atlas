@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createAppServer, type AppServer } from '../src/server/http';
+import type { AuthStore } from '../src/server/auth';
 import type { AtlasEvent, ClientConfig, SnapshotMessage } from '../src/shared/types';
 
 let dir: string;
@@ -35,14 +36,16 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function start(options: { demo?: boolean; maxStreamClients?: number } = {}): Promise<string> {
-  const snapshot = (): SnapshotMessage => ({ now: 123, events: [sample], status: { instances: [], geoip: true } });
+async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>> } = {}): Promise<string> {
+  const snapshot = (): SnapshotMessage => ({ now: 123, events: options.events ?? [sample], status: { instances: [], geoip: true } });
   app = createAppServer({
     staticDir: dir,
     clientConfig: options.demo ? { ...clientConfig, mode: 'demo' } : clientConfig,
     stream: options.demo ? undefined : { snapshot },
+    publicTopDevices: options.publicTopDevices,
     health: () => ({ status: 'ok' }),
     maxStreamClients: options.maxStreamClients,
+    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => [] } as unknown as AuthStore,
   });
   await new Promise<void>((resolve) => app!.server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -51,7 +54,7 @@ async function start(options: { demo?: boolean; maxStreamClients?: number } = {}
 /** Reads an event stream until `frames` complete frames have arrived. */
 function readStream(url: string, frames: number, onOpen?: () => void): Promise<string[]> {
   return new Promise((resolve, reject) => {
-    const req = http.get(url, (res) => {
+    const req = http.get(url, { headers: { Cookie: 'atlas_session=test' } }, (res) => {
       let buffer = '';
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => {
@@ -129,6 +132,33 @@ describe('http server', () => {
     }
   });
 
+  it('exposes only the four public aggregate device counters', async () => {
+    const base = await start({ publicTopDevices: async () => ({ pdns: 12, 'pdns-non': 3, 'pdns-yt': 4, 'pdns-child': 5, private: 999 }) });
+    const response = await fetch(base + '/api/public/top-devices');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      source: 'AdGuard Home aggregate statistics',
+      devices: [
+        { id: 'pdns', count: 12 }, { id: 'pdns-non', count: 3 },
+        { id: 'pdns-yt', count: 4 }, { id: 'pdns-child', count: 5 },
+      ],
+    });
+  });
+
+  it('requires OTP authentication before opening the event stream', async () => {
+    const base = await start();
+    expect((await fetch(base + '/api/events')).status).toBe(401);
+  });
+
+  it('lets regular users see the four public IDs plus only their explicit ACL clients', async () => {
+    const publicDevice: AtlasEvent = { ...sample, id: 'public', client: 'pdns', clientId: 'pdns' };
+    const privateDevice: AtlasEvent = { ...sample, id: 'private', client: 'phone', clientId: 'private-phone' };
+    const base = await start({ role: 'user', events: [sample, publicDevice, privateDevice] });
+    const frames = await readStream(base + '/api/events', 1);
+    const payload = JSON.parse(frames[0]!.split('data: ')[1]!) as SnapshotMessage;
+    expect(payload.events).toEqual([{ ...publicDevice, clientId: undefined }].map(({ clientId: _id, clientAddress: _address, ...event }) => event));
+  });
+
   it('streams the current window first, then live events (F21)', async () => {
     const base = await start();
     const live: AtlasEvent = { ...sample, id: '2', cls: 'allowed' };
@@ -148,7 +178,7 @@ describe('http server', () => {
       void readStream(base + '/api/events', 99, resolve);
     });
     expect(app!.clientCount()).toBe(1);
-    expect((await fetch(base + '/api/events')).status).toBe(503);
+    expect((await fetch(base + '/api/events', { headers: { Cookie: 'atlas_session=test' } })).status).toBe(503);
   });
 
   it('has no event stream at all in demo mode (F27)', async () => {

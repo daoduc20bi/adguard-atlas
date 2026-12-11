@@ -7,6 +7,10 @@ const base = {
   ADGUARD_1_PASSWORD: 'pw',
   HOME_LAT: '52.2',
   HOME_LON: '21.0',
+  AUTH_PEPPER: 'test-pepper-with-more-than-thirty-two-characters',
+  TELEGRAM_BOT_TOKEN: '123456:telegram-test-token',
+  TELEGRAM_WEBHOOK_SECRET: 'test-webhook-secret-123456789',
+  ADMIN_TELEGRAM_IDS: '123456789',
 };
 
 const noFile = () => {
@@ -91,7 +95,7 @@ describe('configuration (section 6)', () => {
   it.each([
     [{ ...base, HOME_LAT: undefined }, /HOME_LAT and HOME_LON are required/],
     [{ ...base, HOME_LAT: '95' }, /HOME_LAT must be a number/],
-    [{ HOME_LAT: '1', HOME_LON: '1' }, /No AdGuard Home instance configured/],
+    [{ HOME_LAT: '1', HOME_LON: '1', AUTH_PEPPER: base.AUTH_PEPPER, TELEGRAM_BOT_TOKEN: base.TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET: base.TELEGRAM_WEBHOOK_SECRET, ADMIN_TELEGRAM_IDS: base.ADMIN_TELEGRAM_IDS }, /No AdGuard Home instance configured/],
     [{ ...base, ADGUARD_1_PASSWORD: undefined }, /ADGUARD_1_PASSWORD \(or ADGUARD_1_PASSWORD_FILE\) is required/],
     [{ ...base, ADGUARD_1_PASSWORD: undefined, ADGUARD_1_PASSWORD_FILE: '/nope' }, /cannot read \/nope \(ENOENT\)/],
     [{ ...base, ADGUARD_2_USER: 'x' }, /ADGUARD_2_URL is required/],
