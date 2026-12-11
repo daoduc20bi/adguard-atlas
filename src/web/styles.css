@@ -1516,8 +1516,11 @@ a:hover {
 
 .auth-screen {
   min-height: 100vh;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 24px;
   padding: 24px;
   background: var(--bg, #080b12);
   color: var(--text, #f4f6fb);
@@ -1573,3 +1576,5 @@ a:hover {
   .admin-panel { top:auto; bottom:12px; left:12px; width:calc(100vw - 24px); max-height:42vh; }
   .admin-columns { grid-template-columns:1fr; }
 }
+
+.admin-open { position:fixed; z-index:30; top:18px; left:18px; padding:9px 12px; border:1px solid var(--line-strong); border-radius:8px; background:var(--panel); box-shadow:var(--shadow); }
