@@ -277,7 +277,7 @@ export class Poller {
     const generation = this.generation;
     try {
       const fresh = await this.collect();
-      if (this.stopped || generation !== this.generation) return;
+      if (this.stopped || generation !== this.generation) { this.watermark = null; this.seen.clear(); return; }
       this.failures = 0;
       this.setStatus({ name: this.options.name, state: 'ok', lastOk: Date.now() });
       if (fresh.length > 0) this.options.onEntries(fresh);
