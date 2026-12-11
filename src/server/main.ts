@@ -80,6 +80,7 @@ async function main(): Promise<void> {
     stream: { snapshot: () => ({ now: Date.now(), events: window.snapshot(), status: status() }) },
     auth,
     telegram,
+    trustProxyHeaders: config.trustProxyHeaders,
     publicTopDevices: async () => {
       const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds)));
       return Object.fromEntries(publicIds.map((id) => [id, perInstance.reduce((sum, counts) => sum + (counts[id] ?? 0), 0)]));
