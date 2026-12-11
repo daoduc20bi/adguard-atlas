@@ -101,8 +101,8 @@ export class AuthStore {
   }
 
   setGrant(viewerId: string, subjectId: string, allowed: boolean, actorId: string): void {
-    const exists = this.db.prepare('SELECT 1 FROM users WHERE telegram_id=? AND active=1').get(viewerId, subjectId);
-    if (!exists) throw new Error('Viewer and target must both be active users');
+    const activeUser = this.db.prepare('SELECT 1 FROM users WHERE telegram_id=? AND active=1');
+    if (!activeUser.get(viewerId) || !activeUser.get(subjectId)) throw new Error('Viewer and target must both be active users');
     if (allowed) {
       this.db.prepare('INSERT OR IGNORE INTO acl(viewer_id, subject_id) VALUES(?, ?)').run(viewerId, subjectId);
     } else if (viewerId !== subjectId) {
