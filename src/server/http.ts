@@ -88,8 +88,8 @@ const PUBLIC_CLIENT_IDS = new Set(['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'])
 
 function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStore): AtlasEvent[] {
   const allowed = session.role === 'admin' ? null : auth.allowedClients(session);
-  return events.filter((event) => session.role === 'admin' || PUBLIC_CLIENT_IDS.has(event.clientId) || PUBLIC_CLIENT_IDS.has(event.client) || allowed!.some((c) =>
-    c.instance === event.instance && (c.clientId === event.clientId || c.clientId === event.clientAddress || c.clientId === event.client),
+  return events.filter((event) => session.role === 'admin' || PUBLIC_CLIENT_IDS.has(event.clientId ?? '') || allowed!.some((c) =>
+    c.instance === event.instance && (c.clientId === event.clientId || c.clientId === event.clientAddress),
   )).map((event) => {
     const visible = { ...event };
     delete visible.clientId;
