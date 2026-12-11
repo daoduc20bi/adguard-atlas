@@ -81,7 +81,7 @@ async function main(): Promise<void> {
     auth,
     telegram,
     publicTopDevices: async () => {
-      const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds).catch(() => ({}))));
+      const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds)));
       return Object.fromEntries(publicIds.map((id) => [id, perInstance.reduce((sum, counts) => sum + (counts[id] ?? 0), 0)]));
     },
     onAuthorizedStreamsChanged: (count) => {
