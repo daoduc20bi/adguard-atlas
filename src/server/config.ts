@@ -29,7 +29,8 @@ export interface Config {
   authPepper: string;
   telegramBotToken: string;
   telegramWebhookSecret: string;
-  adminTelegramIds: string[];\n  trustProxyHeaders: boolean;
+  adminTelegramIds: string[];
+  trustProxyHeaders: boolean;
 }
 
 export class ConfigError extends Error {}
@@ -167,7 +168,8 @@ export function loadConfig(
     authPepper: secret(env, 'AUTH_PEPPER', readFile) || '',
     telegramBotToken: secret(env, 'TELEGRAM_BOT_TOKEN', readFile) || '',
     telegramWebhookSecret: secret(env, 'TELEGRAM_WEBHOOK_SECRET', readFile) || '',
-    adminTelegramIds: (env.ADMIN_TELEGRAM_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),\n    trustProxyHeaders: bool(env, 'TRUST_PROXY_HEADERS'),
+    adminTelegramIds: (env.ADMIN_TELEGRAM_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    trustProxyHeaders: bool(env, 'TRUST_PROXY_HEADERS'),
   };
 
   if (demo) return config;
