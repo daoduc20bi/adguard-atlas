@@ -5,7 +5,9 @@ import type { InstanceConfig } from '../src/server/config';
 
 describe('aggregate public device statistics', () => {
   it('maps top-client IP counts to configured public client names only', async () => {
+    const requestPaths: string[] = [];
     const server = http.createServer((req, res) => {
+      requestPaths.push(req.url ?? '');
       expect(req.headers.authorization).toBe('Basic ' + Buffer.from('atlas:secret').toString('base64'));
       res.setHeader('content-type', 'application/json');
       if (req.url === '/control/stats') {
@@ -31,6 +33,7 @@ describe('aggregate public device statistics', () => {
       expect(await client.fetchTopDeviceCounts(['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'])).toEqual({
         pdns: 15, 'pdns-non': 0, 'pdns-yt': 0, 'pdns-child': 0,
       });
+      expect(new Set(requestPaths)).toEqual(new Set(['/control/stats', '/control/clients']));
     } finally {
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     }
