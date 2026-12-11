@@ -219,6 +219,7 @@ export class Poller {
   private failures = 0;
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
+  private generation = 0;
   private status: InstanceStatus;
 
   constructor(
@@ -233,14 +234,20 @@ export class Poller {
   }
 
   start(): void {
+    if (!this.stopped && this.timer) return;
     this.stopped = false;
+    this.generation++;
     void this.loop();
   }
 
   stop(): void {
     this.stopped = true;
+    this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.watermark = null;
+    this.seen.clear();
+    this.failures = 0;
   }
 
   /** How long to wait before the next poll: the interval, doubled per consecutive failure. */
@@ -267,12 +274,15 @@ export class Poller {
 
   /** One poll. Never throws: a failure becomes a status. */
   async tick(): Promise<void> {
+    const generation = this.generation;
     try {
       const fresh = await this.collect();
+      if (this.stopped || generation !== this.generation) return;
       this.failures = 0;
       this.setStatus({ name: this.options.name, state: 'ok', lastOk: Date.now() });
       if (fresh.length > 0) this.options.onEntries(fresh);
     } catch (err) {
+      if (this.stopped || generation !== this.generation) return;
       this.failures++;
       const message = err instanceof AdGuardError ? err.message : 'Unexpected error while polling';
       this.setStatus({ name: this.options.name, state: 'error', message, lastOk: this.status.lastOk });
