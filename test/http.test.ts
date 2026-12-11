@@ -36,15 +36,15 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function start(options: { demo?: boolean; maxStreamClients?: number } = {}): Promise<string> {
-  const snapshot = (): SnapshotMessage => ({ now: 123, events: [sample], status: { instances: [], geoip: true } });
+async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[] } = {}): Promise<string> {
+  const snapshot = (): SnapshotMessage => ({ now: 123, events: options.events ?? [sample], status: { instances: [], geoip: true } });
   app = createAppServer({
     staticDir: dir,
     clientConfig: options.demo ? { ...clientConfig, mode: 'demo' } : clientConfig,
     stream: options.demo ? undefined : { snapshot },
     health: () => ({ status: 'ok' }),
     maxStreamClients: options.maxStreamClients,
-    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: 'admin' as const, expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => [] } as unknown as AuthStore,
+    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => [] } as unknown as AuthStore,
   });
   await new Promise<void>((resolve) => app!.server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -134,6 +134,15 @@ describe('http server', () => {
   it('requires OTP authentication before opening the event stream', async () => {
     const base = await start();
     expect((await fetch(base + '/api/events')).status).toBe(401);
+  });
+
+  it('lets regular users see the four public IDs plus only their explicit ACL clients', async () => {
+    const publicDevice: AtlasEvent = { ...sample, id: 'public', client: 'pdns', clientId: 'pdns' };
+    const privateDevice: AtlasEvent = { ...sample, id: 'private', client: 'phone', clientId: 'private-phone' };
+    const base = await start({ role: 'user', events: [sample, publicDevice, privateDevice] });
+    const frames = await readStream(base + '/api/events', 1);
+    const payload = JSON.parse(frames[0]!.split('data: ')[1]!) as SnapshotMessage;
+    expect(payload.events).toEqual([{ ...publicDevice, clientId: undefined }].map(({ clientId: _id, clientAddress: _address, ...event }) => event));
   });
 
   it('streams the current window first, then live events (F21)', async () => {
