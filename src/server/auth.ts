@@ -178,7 +178,9 @@ export class AuthStore {
   allowedClients(session: AuthSession): Array<{ subjectId: string; instance: string; clientId: string }> {
     const rows = this.db.prepare(`
       SELECT m.subject_id AS subjectId, m.instance AS instance, m.client_id AS clientId
-      FROM client_mapping m JOIN acl a ON a.subject_id=m.subject_id
+      FROM client_mapping m
+      JOIN users u ON u.telegram_id=m.subject_id AND u.active=1
+      JOIN acl a ON a.subject_id=m.subject_id
       WHERE a.viewer_id=?
     `).all(session.telegramId) as Array<{ subjectId: string; instance: string; clientId: string }>;
     return rows;
