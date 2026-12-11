@@ -107,6 +107,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
   const clients = new Map<http.ServerResponse, { token: string; session: AuthSession }>();
   const maxClients = options.maxStreamClients ?? 64;
   const failedOtp = new Map<string, { count: number; resetAt: number }>();
+  let liveFeedEnabled = true;
   const notifyCount = () => options.onAuthorizedStreamsChanged?.(clients.size);
   const send = (res: http.ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8', extra: Record<string,string> = {}) => {
     res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
@@ -178,6 +179,21 @@ export function createAppServer(options: AppServerOptions): AppServer {
       const auth = sessionFor(req);
       if (!auth || auth.session.role !== 'admin') { send(res, 403, 'Admin OTP session required'); return; }
       try {
+        if (path === '/api/admin/live-feed' && req.method === 'GET') {
+          send(res, 200, JSON.stringify({ enabled: liveFeedEnabled }), 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/live-feed' && req.method === 'POST') {
+          const body = JSON.parse(await readBody(req)) as { enabled?: boolean };
+          if (typeof body.enabled !== 'boolean') { send(res, 400, 'Invalid feed state'); return; }
+          liveFeedEnabled = body.enabled;
+          options.auth.audit(auth.session.telegramId, liveFeedEnabled ? 'live_feed.enable' : 'live_feed.disable', null);
+          if (!liveFeedEnabled) {
+            for (const stream of clients.keys()) stream.end();
+            clients.clear();
+            notifyCount();
+          }
+          send(res, 200, JSON.stringify({ enabled: liveFeedEnabled }), 'application/json; charset=utf-8'); return;
+        }
         if (path === '/api/admin/users' && req.method === 'GET') {
           send(res, 200, JSON.stringify(options.auth.listUsers()), 'application/json; charset=utf-8'); return;
         }
@@ -224,6 +240,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
       if (req.method !== 'GET' || !options.stream || !options.auth) { send(res, 404, 'Not found'); return; }
       const auth = sessionFor(req);
       if (!auth) { send(res, 401, 'OTP authentication required'); return; }
+      if (!liveFeedEnabled) { send(res, 503, 'Live Feed is disabled by the administrator'); return; }
       if (clients.size >= maxClients) { send(res, 503, 'Too many open streams'); return; }
       const snapshot = options.stream.snapshot();
       const safeSnapshot = { ...snapshot, events: filterEvents(snapshot.events, auth.session, options.auth), status: filterStatus(snapshot.status, auth.session, options.auth) as SnapshotMessage['status'] };
