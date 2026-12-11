@@ -19,7 +19,14 @@ read -rsp 'Telegram bot token: ' BOT_TOKEN; printf '%s' "$BOT_TOKEN" > secrets/t
 
 Add your numeric Telegram user ID to `ADMIN_TELEGRAM_IDS` in `docker-compose.yml`. Do not use your @username. Bootstrap admin identities are inserted when the service starts.
 
-The secret files must be readable by the container's non-root user (the Docker Compose file secrets are mounted read-only).
+The secret files must be readable by the container's non-root user. For a rootful Docker host, set ownership and restrictive permissions after creating them:
+
+```sh
+chown 10001:10001 secrets/*
+chmod 0400 secrets/*
+```
+
+The Docker Compose file secrets are mounted read-only.
 
 ## 2. Configure both AdGuard Home instances
 
