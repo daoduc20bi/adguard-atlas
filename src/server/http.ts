@@ -87,7 +87,12 @@ function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStor
   const allowed = session.role === 'admin' ? null : auth.allowedClients(session);
   return events.filter((event) => session.role === 'admin' || allowed!.some((c) =>
     c.instance === event.instance && (c.clientId === event.clientId || c.clientId === event.clientAddress || c.clientId === event.client),
-  )).map(({ clientId: _clientId, clientAddress: _clientAddress, ...event }) => event);
+  )).map((event) => {
+    const visible = { ...event };
+    delete visible.clientId;
+    delete visible.clientAddress;
+    return visible;
+  });
 }
 
 function filterStatus(data: unknown, session: AuthSession, auth: AuthStore): unknown {
