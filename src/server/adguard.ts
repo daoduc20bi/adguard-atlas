@@ -5,9 +5,8 @@ import { parseTimeNs, type RawEntry } from './classify';
 import type { InstanceConfig } from './config';
 
 /**
- * The one request this application ever makes to AdGuard Home (section 7 of the
- * specification). The account it uses could also change settings, so the method
- * and path are constants and a test pins them.
+ * Query-log request constants. Aggregate-only public device counters use the
+ * separate /control/stats and /control/clients endpoints, never /control/querylog.
  */
 export const QUERYLOG_METHOD = 'GET';
 export const QUERYLOG_PATH = '/control/querylog';
