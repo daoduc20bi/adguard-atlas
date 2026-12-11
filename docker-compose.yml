@@ -38,7 +38,8 @@ services:
       AUTH_PEPPER_FILE: /run/secrets/auth_pepper
       TELEGRAM_BOT_TOKEN_FILE: /run/secrets/telegram_bot_token
       TELEGRAM_WEBHOOK_SECRET_FILE: /run/secrets/telegram_webhook_secret
-      ADMIN_TELEGRAM_IDS: "123456789" # Replace with your numeric Telegram user ID\n      TRUST_PROXY_HEADERS: "true" # Only when Nginx is the sole listener and overwrites X-Real-IP / X-Forwarded-Proto
+      ADMIN_TELEGRAM_IDS: "123456789" # Replace with your numeric Telegram user ID
+      TRUST_PROXY_HEADERS: "true" # Only when Nginx is the sole listener and overwrites X-Real-IP / X-Forwarded-Proto
 
       # POLL_INTERVAL_MS: "2000"
       # WINDOW_MINUTES: "15"
