@@ -57,6 +57,7 @@ export interface AppServerOptions {
   health: () => Record<string, unknown>;
   auth?: AuthStore;
   telegram?: TelegramBot;
+  publicTopDevices?: () => Promise<Record<string, number>>;
   onAuthorizedStreamsChanged?: (count: number) => void;
   maxStreamClients?: number;
 }
@@ -109,6 +110,9 @@ export function createAppServer(options: AppServerOptions): AppServer {
   const clients = new Map<http.ServerResponse, { token: string; session: AuthSession }>();
   const maxClients = options.maxStreamClients ?? 64;
   const failedOtp = new Map<string, { count: number; resetAt: number }>();
+  const publicIds = ['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'] as const;
+  let publicStatsCache: { at: number; counts: Record<string, number> } | null = null;
+  let publicStatsFlight: Promise<Record<string, number>> | null = null;
   let liveFeedEnabled = true;
   const notifyCount = () => options.onAuthorizedStreamsChanged?.(clients.size);
   const send = (res: http.ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8', extra: Record<string,string> = {}) => {
@@ -133,6 +137,23 @@ export function createAppServer(options: AppServerOptions): AppServer {
     try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname); }
     catch { send(res, 400, 'Bad request'); return; }
 
+    if (path === '/api/public/top-devices' && req.method === 'GET') {
+      if (!options.publicTopDevices) { send(res, 503, 'Aggregate statistics unavailable'); return; }
+      try {
+        if (!publicStatsCache || Date.now() - publicStatsCache.at >= 30_000) {
+          if (!publicStatsFlight) {
+            publicStatsFlight = options.publicTopDevices().finally(() => { publicStatsFlight = null; });
+          }
+          const counts = await publicStatsFlight;
+          publicStatsCache = { at: Date.now(), counts };
+        }
+        const devices = publicIds.map((id) => ({ id, count: Math.max(0, Math.floor(Number(publicStatsCache?.counts[id]) || 0)) }));
+        send(res, 200, JSON.stringify({ source: 'AdGuard Home aggregate statistics', devices }), 'application/json; charset=utf-8');
+      } catch {
+        send(res, 503, 'Aggregate statistics unavailable');
+      }
+      return;
+    }
     if (path === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) {
       send(res, 200, JSON.stringify(options.health()), 'application/json; charset=utf-8'); return;
     }
