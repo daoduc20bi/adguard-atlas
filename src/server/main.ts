@@ -66,6 +66,8 @@ async function main(): Promise<void> {
   const auth = new AuthStore(config.authDbPath, config.authPepper, config.adminTelegramIds);
   const telegram = new TelegramBot({ token: config.telegramBotToken, webhookSecret: config.telegramWebhookSecret, auth });
   const pollers: Poller[] = [];
+  const aghClients = config.instances.map((instance) => new AdGuardClient(instance));
+  const publicIds = ['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'];
   let pollingActive = false;
   const status = (): ServerStatus => ({
     instances: pollers.map((p) => p.currentStatus),
@@ -78,6 +80,10 @@ async function main(): Promise<void> {
     stream: { snapshot: () => ({ now: Date.now(), events: window.snapshot(), status: status() }) },
     auth,
     telegram,
+    publicTopDevices: async () => {
+      const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds).catch(() => ({}))));
+      return Object.fromEntries(publicIds.map((id) => [id, perInstance.reduce((sum, counts) => sum + (counts[id] ?? 0), 0)]));
+    },
     onAuthorizedStreamsChanged: (count) => {
       if (count > 0 && !pollingActive) {
         pollingActive = true;
@@ -100,8 +106,8 @@ async function main(): Promise<void> {
     }),
   });
 
-  for (const instance of config.instances) {
-    const poller = new Poller(new AdGuardClient(instance), {
+  for (const [index, instance] of config.instances.entries()) {
+    const poller = new Poller(aghClients[index]!, {
       name: instance.name,
       intervalMs: config.pollIntervalMs,
       onEntries: (entries) => {
