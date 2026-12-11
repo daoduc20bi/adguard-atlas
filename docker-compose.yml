@@ -35,13 +35,24 @@ services:
       HOME_LON: "21.01"
       # HOME_LABEL: "Home"
 
+      AUTH_DB_PATH: /data/atlas-auth.sqlite
+      AUTH_PEPPER_FILE: /run/secrets/auth_pepper
+      TELEGRAM_BOT_TOKEN_FILE: /run/secrets/telegram_bot_token
+      TELEGRAM_WEBHOOK_SECRET_FILE: /run/secrets/telegram_webhook_secret
+      ADMIN_TELEGRAM_IDS: "123456789" # Replace with your numeric Telegram user ID
+
       # POLL_INTERVAL_MS: "2000"
       # WINDOW_MINUTES: "15"
       # PRIVACY_MODE: "true"
       # IGNORE_CLIENTS: "192.168.1.9,nas"
       # IGNORE_DOMAINS: "lan,example.org"
+    volumes:
+      - atlas_data:/data
     secrets:
       - adguard_1_password
+      - auth_pepper
+      - telegram_bot_token
+      - telegram_webhook_secret
     # To use your own MaxMind GeoLite2-City database instead of the bundled DB-IP one:
     # volumes:
     #   - ./GeoLite2-City.mmdb:/data/GeoLite2-City.mmdb:ro
@@ -67,7 +78,16 @@ services:
       start_period: 15s
       retries: 3
 
+volumes:
+  atlas_data:
+
 secrets:
+  auth_pepper:
+    file: ./secrets/auth_pepper
+  telegram_bot_token:
+    file: ./secrets/telegram_bot_token
+  telegram_webhook_secret:
+    file: ./secrets/telegram_webhook_secret
   adguard_1_password:
     # A file containing only the password. Keep it out of version control;
     # it must be readable by uid 10001 (chmod 644, or chown 10001).
