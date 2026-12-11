@@ -93,6 +93,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
   const assets = loadAssets(options.staticDir, options.clientConfig);
   const clients = new Map<http.ServerResponse, { token: string; session: AuthSession }>();
   const maxClients = options.maxStreamClients ?? 64;
+  const failedOtp = new Map<string, { count: number; resetAt: number }>();
   const notifyCount = () => options.onAuthorizedStreamsChanged?.(clients.size);
   const send = (res: http.ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8', extra: Record<string,string> = {}) => {
     res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
@@ -123,9 +124,19 @@ export function createAppServer(options: AppServerOptions): AppServer {
     if (path === '/api/auth/verify' && req.method === 'POST' && options.auth) {
       if (req.headers.origin && req.headers.host && new URL(req.headers.origin).host !== req.headers.host) { send(res, 403, 'Origin rejected'); return; }
       try {
+        const ip = req.socket.remoteAddress ?? 'unknown';
+        const now = Date.now();
+        const limit = failedOtp.get(ip);
+        if (limit && limit.resetAt > now && limit.count >= 5) { send(res, 429, 'Too many attempts'); return; }
         const body = JSON.parse(await readBody(req)) as { code?: unknown };
         const result = options.auth.verifyOtp(typeof body.code === 'string' ? body.code : '');
-        if (!result) { send(res, 401, 'Invalid or expired code'); return; }
+        if (!result) {
+          const current = limit && limit.resetAt > now ? limit : { count: 0, resetAt: now + 15 * 60_000 };
+          current.count++;
+          failedOtp.set(ip, current);
+          send(res, current.count >= 5 ? 429 : 401, 'Invalid or expired code'); return;
+        }
+        failedOtp.delete(ip);
         send(res, 200, JSON.stringify({ telegramId: result.session.telegramId, role: result.session.role, expiresAt: result.session.expiresAt }),
           'application/json; charset=utf-8', { 'Set-Cookie': cookie(req, result.token, 900) });
       } catch { send(res, 400, 'Bad request'); }
@@ -180,8 +191,9 @@ export function createAppServer(options: AppServerOptions): AppServer {
       res.write(': ping\n\n');
     }
     notifyCount();
-    // Sweep expired sessions even if no browser has an open stream.
-    options.auth?.getSession(undefined);
+    // Sweep expired sessions and one-time codes even when no browser is connected.
+    options.auth?.pruneExpired();
+    for (const [ip, item] of failedOtp) if (item.resetAt <= Date.now()) failedOtp.delete(ip);
   }, 1000);
   heartbeat.unref();
 
