@@ -86,7 +86,7 @@ function readBody(req: http.IncomingMessage, max = 8192): Promise<string> {
 function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStore): AtlasEvent[] {
   if (session.role === 'admin') return events;
   const allowed = auth.allowedClients(session);
-  return events.filter((event) => allowed.some((c) => c.instance === event.instance && c.clientId === (event.clientId || event.client)));
+  return events.filter((event) => allowed.some((c) => c.instance === event.instance && (c.clientId === event.clientId || c.clientId === event.clientAddress || c.clientId === event.client)));
 }
 
 export function createAppServer(options: AppServerOptions): AppServer {
