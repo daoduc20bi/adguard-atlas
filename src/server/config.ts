@@ -175,7 +175,7 @@ export function loadConfig(
   if (config.authPepper.length < 32) throw new ConfigError('AUTH_PEPPER is required and must contain at least 32 characters');
   if (!config.telegramBotToken) throw new ConfigError('TELEGRAM_BOT_TOKEN is required');
   if (config.telegramWebhookSecret.length < 16) throw new ConfigError('TELEGRAM_WEBHOOK_SECRET is required and must contain at least 16 characters');
-  if (config.adminTelegramIds.length === 0 || config.adminTelegramIds.some((id) => !/^\\d{5,20}$/.test(id))) {
+  if (config.adminTelegramIds.length === 0 || config.adminTelegramIds.some((id) => !/^\d{5,20}$/.test(id))) {
     throw new ConfigError('ADMIN_TELEGRAM_IDS must contain at least one numeric Telegram ID');
   }
 
