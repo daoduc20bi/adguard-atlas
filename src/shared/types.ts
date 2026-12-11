@@ -28,6 +28,8 @@ export interface AtlasEvent {
   client: string;
   /** Raw AdGuard Home client identifier used only for server-side ACL filtering. */
   clientId?: string;
+  /** Raw source address from the AGH query log, used as an ACL fallback. */
+  clientAddress?: string;
   domain: string;
   qtype: string;
   cls: QueryClass;
