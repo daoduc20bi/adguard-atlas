@@ -52,6 +52,67 @@ export class AdGuardClient {
       'Basic ' + Buffer.from(`${instance.user}:${instance.password}`, 'utf8').toString('base64');
   }
 
+  /** Aggregate-only client counters from AGH statistics; never reads /control/querylog. */
+  async fetchTopDeviceCounts(publicIds: string[]): Promise<Record<string, number>> {
+    const [statsRaw, clientsRaw] = await Promise.all([
+      this.fetchJson('/control/stats'),
+      this.fetchJson('/control/clients'),
+    ]);
+    const stats = statsRaw as { top_clients?: Array<Record<string, number>> };
+    const clientList = clientsRaw as { clients?: Array<{ name?: string; ids?: string[]; ip_addrs?: string[] }> };
+    const byAddress = new Map<string, number>();
+    for (const row of stats.top_clients ?? []) {
+      for (const [address, count] of Object.entries(row)) {
+        if (typeof count === 'number' && Number.isFinite(count)) byAddress.set(address, (byAddress.get(address) ?? 0) + count);
+      }
+    }
+    const result: Record<string, number> = {};
+    for (const id of publicIds) result[id] = 0;
+    for (const client of clientList.clients ?? []) {
+      const name = client.name?.trim() ?? '';
+      if (!Object.hasOwn(result, name)) continue;
+      for (const address of new Set([...(client.ids ?? []), ...(client.ip_addrs ?? [])])) {
+        result[name] = (result[name] ?? 0) + (byAddress.get(address) ?? 0);
+      }
+    }
+    return result;
+  }
+
+  private fetchJson(pathname: string): Promise<unknown> {
+    const secure = this.base.protocol === 'https:';
+    const path = this.base.pathname.replace(/\\/+$/, '') + pathname;
+    return new Promise((resolve, reject) => {
+      const options: https.RequestOptions = {
+        method: 'GET',
+        hostname: this.base.hostname.replace(/^\\[|\\]$/g, ''),
+        port: this.base.port || (secure ? 443 : 80),
+        path,
+        headers: { Authorization: this.authorization, Accept: 'application/json' },
+        timeout: this.timeoutMs,
+        ...(secure ? { rejectUnauthorized: !this.instance.insecureTls } : {}),
+      };
+      const req = (secure ? https : http).request(options, (res) => {
+        const status = res.statusCode ?? 0;
+        if (status !== 200) { res.resume(); reject(new AdGuardError(status === 401 || status === 403 ? 'unauthorized' : 'http', `Unexpected answer: HTTP ${status}`)); return; }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on('data', (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > 4 * 1024 * 1024) { req.destroy(new AdGuardError('bad_response', 'Statistics answer is too large')); return; }
+          chunks.push(chunk);
+        });
+        res.on('error', (err) => reject(toError(err)));
+        res.on('end', () => {
+          try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown); }
+          catch { reject(new AdGuardError('bad_response', 'Statistics answer is not valid JSON')); }
+        });
+      });
+      req.on('timeout', () => req.destroy(new AdGuardError('timeout', `No answer within ${Math.round(this.timeoutMs / 1000)} s`)));
+      req.on('error', (err) => reject(toError(err)));
+      req.end();
+    });
+  }
+
   /** F1: `GET /control/querylog`, newest entries first. */
   fetchQueryLog(limit: number, olderThan?: string): Promise<QueryLogPage> {
     const query = new URLSearchParams({ limit: String(limit) });
