@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createAppServer, type AppServer } from '../src/server/http';
+import type { AuthStore } from '../src/server/auth';
 import type { AtlasEvent, ClientConfig, SnapshotMessage } from '../src/shared/types';
 
 let dir: string;
@@ -43,6 +44,7 @@ async function start(options: { demo?: boolean; maxStreamClients?: number } = {}
     stream: options.demo ? undefined : { snapshot },
     health: () => ({ status: 'ok' }),
     maxStreamClients: options.maxStreamClients,
+    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: 'admin' as const, expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => [] } as unknown as AuthStore,
   });
   await new Promise<void>((resolve) => app!.server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -51,7 +53,7 @@ async function start(options: { demo?: boolean; maxStreamClients?: number } = {}
 /** Reads an event stream until `frames` complete frames have arrived. */
 function readStream(url: string, frames: number, onOpen?: () => void): Promise<string[]> {
   return new Promise((resolve, reject) => {
-    const req = http.get(url, (res) => {
+    const req = http.get(url, { headers: { Cookie: 'atlas_session=test' } }, (res) => {
       let buffer = '';
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => {
@@ -129,6 +131,11 @@ describe('http server', () => {
     }
   });
 
+  it('requires OTP authentication before opening the event stream', async () => {
+    const base = await start();
+    expect((await fetch(base + '/api/events')).status).toBe(401);
+  });
+
   it('streams the current window first, then live events (F21)', async () => {
     const base = await start();
     const live: AtlasEvent = { ...sample, id: '2', cls: 'allowed' };
@@ -148,7 +155,7 @@ describe('http server', () => {
       void readStream(base + '/api/events', 99, resolve);
     });
     expect(app!.clientCount()).toBe(1);
-    expect((await fetch(base + '/api/events')).status).toBe(503);
+    expect((await fetch(base + '/api/events', { headers: { Cookie: 'atlas_session=test' } })).status).toBe(503);
   });
 
   it('has no event stream at all in demo mode (F27)', async () => {
