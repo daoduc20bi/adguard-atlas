@@ -172,6 +172,7 @@ export function App({ store, config, initialUrl }: Props) {
       ) : (
         <>
           <TopBar store={store} snap={snap} config={config} onKiosk={() => toggleKiosk(true)} />
+          {config.mode === 'live' && <div className="public-devices-authenticated"><PublicDevices /></div>}
           {config.mode === 'live' && <button className="auth-logout" type="button" onClick={async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); window.location.reload(); }}>Sign out</button>}
           <nav className="tabs" aria-label="Panels">
             <button type="button" aria-pressed={tab === 'feed'} onClick={() => setTab('feed')}>
