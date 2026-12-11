@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import type { ClientConfig } from '../shared/types';
 import { Footer, KioskCaption, Notices, problems, TopBar } from './components/Chrome';
 import { Icon } from './components/bits';
@@ -56,7 +56,7 @@ export function App({ store, config, initialUrl }: Props) {
     return () => { active = false; };
   }, [config.mode]);
 
-  const submitOtp = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submitOtp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setAuthBusy(true); setAuthError('');
     try {
       const response = await fetch('/api/auth/verify', { method: 'POST', credentials: 'same-origin',
