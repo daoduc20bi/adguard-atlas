@@ -221,7 +221,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
       if (!auth) { send(res, 401, 'OTP authentication required'); return; }
       if (clients.size >= maxClients) { send(res, 503, 'Too many open streams'); return; }
       const snapshot = options.stream.snapshot();
-      const safeSnapshot = { ...snapshot, events: filterEvents(snapshot.events, auth.session, options.auth) };
+      const safeSnapshot = { ...snapshot, events: filterEvents(snapshot.events, auth.session, options.auth), status: filterStatus(snapshot.status, auth.session, options.auth) as SnapshotMessage['status'] };
       res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
       res.write(`retry: 3000\nevent: snapshot\ndata: ${JSON.stringify(safeSnapshot)}\n\n`);
