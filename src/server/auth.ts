@@ -213,6 +213,11 @@ export class AuthStore {
     ).all(Math.max(1, Math.min(limit, 1000))) as Array<{ actorId: string | null; action: string; target: string | null; createdAt: number }>;
   }
 
+  pruneExpired(now = Date.now()): void {
+    this.db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(now);
+    this.db.prepare('DELETE FROM otp_challenges WHERE expires_at<=? OR used_at IS NOT NULL').run(now);
+  }
+
   close(): void {
     this.db.close();
   }
