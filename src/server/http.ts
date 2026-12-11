@@ -157,6 +157,52 @@ export function createAppServer(options: AppServerOptions): AppServer {
       return;
     }
 
+    if (path.startsWith('/api/admin/') && options.auth) {
+      const auth = sessionFor(req);
+      if (!auth || auth.session.role !== 'admin') { send(res, 403, 'Admin OTP session required'); return; }
+      try {
+        if (path === '/api/admin/users' && req.method === 'GET') {
+          send(res, 200, JSON.stringify(options.auth.listUsers()), 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/users' && req.method === 'POST') {
+          const body = JSON.parse(await readBody(req)) as { telegramId?: string; role?: 'admin' | 'user' };
+          if (typeof body.telegramId !== 'string' || !['admin', 'user'].includes(body.role ?? 'user')) { send(res, 400, 'Invalid user'); return; }
+          options.auth.addUser(body.telegramId, body.role ?? 'user', auth.session.telegramId);
+          send(res, 201, '{"ok":true}', 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/users/disable' && req.method === 'POST') {
+          const body = JSON.parse(await readBody(req)) as { telegramId?: string };
+          if (typeof body.telegramId !== 'string') { send(res, 400, 'Invalid Telegram ID'); return; }
+          options.auth.removeUser(body.telegramId, auth.session.telegramId);
+          send(res, 200, '{"ok":true}', 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/acl' && req.method === 'GET') {
+          send(res, 200, JSON.stringify(options.auth.listAcl()), 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/acl' && req.method === 'POST') {
+          const body = JSON.parse(await readBody(req)) as { viewerId?: string; subjectId?: string; allowed?: boolean };
+          if (typeof body.viewerId !== 'string' || typeof body.subjectId !== 'string' || typeof body.allowed !== 'boolean') { send(res, 400, 'Invalid ACL grant'); return; }
+          options.auth.setGrant(body.viewerId, body.subjectId, body.allowed, auth.session.telegramId);
+          send(res, 200, '{"ok":true}', 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/clients' && req.method === 'GET') {
+          send(res, 200, JSON.stringify(options.auth.listMappings()), 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/clients' && req.method === 'POST') {
+          const body = JSON.parse(await readBody(req)) as { subjectId?: string; instance?: string; clientId?: string; allowed?: boolean };
+          if (typeof body.subjectId !== 'string' || typeof body.instance !== 'string' || typeof body.clientId !== 'string' || typeof body.allowed !== 'boolean') { send(res, 400, 'Invalid client mapping'); return; }
+          options.auth.setClientMapping(body.subjectId, body.instance, body.clientId, body.allowed, auth.session.telegramId);
+          send(res, 200, '{"ok":true}', 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/audit' && req.method === 'GET') {
+          send(res, 200, JSON.stringify(options.auth.listAudit()), 'application/json; charset=utf-8'); return;
+        }
+      } catch (error) {
+        send(res, 400, error instanceof Error ? error.message : 'Invalid request'); return;
+      }
+      send(res, 404, 'Not found'); return;
+    }
+
     if (path === '/api/events') {
       if (req.method !== 'GET' || !options.stream || !options.auth) { send(res, 404, 'Not found'); return; }
       const auth = sessionFor(req);
