@@ -86,7 +86,7 @@ The ACL grant means the viewer Telegram ID may see the target Telegram ID's mapp
 - No AdGuard Home Query Log polling occurs at startup or for unauthenticated visitors.
 - Polling starts only while at least one authenticated SSE viewer is connected.
 - Each SSE connection is filtered on the server. Admin sees all clients from both configured instances; a regular user sees the four public Client IDs (`pdns`, `pdns-non`, `pdns-yt`, `pdns-child`) plus mapped clients of Telegram identities granted to them.
-- Public visitors see only the four-ID allowlist on the sign-in screen; they do not receive query counts and never open a Query Log stream.
+- Public visitors see only the four-ID allowlist (`pdns`, `pdns-non`, `pdns-yt`, `pdns-child`) and aggregate counts mapped from AGH `/control/stats` plus `/control/clients`. The server returns only those four IDs and counts; domain aggregates and other client IDs are not exposed. This is not Query Log polling.
 - The Admin Console provides basic user, ACL, client mapping, audit and global Live Feed controls.
 - When the final authenticated stream closes or expires, polling stops and the in-memory event window is cleared.
 - SQLite stores Telegram identities, ACL, OTP/session hashes and audit metadata only. DNS domains and query events are not written to SQLite or application logs.
@@ -95,4 +95,4 @@ AdGuard Home may still retain its own Query Log according to each instance's con
 
 ## Current implementation status
 
-This remains a work-in-progress branch. The public view is currently an ID-only allowlist (not aggregate counts), and the Admin Console is a basic first implementation. Typecheck, lint, tests, build and end-to-end security review have not yet been verified successfully. Do not deploy to a public endpoint until the draft pull request's checks pass.
+This remains a work-in-progress branch. The public view uses aggregate-only client counts (not query events), and the Admin Console is a basic first implementation. Typecheck, lint, tests, build and end-to-end security review have not yet been verified successfully. Do not deploy to a public endpoint until the draft pull request's checks pass.
