@@ -3,6 +3,7 @@ import type { ClientConfig } from '../shared/types';
 import { Footer, KioskCaption, Notices, problems, TopBar } from './components/Chrome';
 import { Icon } from './components/bits';
 import { SidePanel, StatsPanel } from './components/Panels';
+import { AdminPanel } from './components/AdminPanel';
 import { remember, type UrlOptions } from './config';
 import type { Padding } from './map/AtlasMap';
 import { MapView } from './MapView';
@@ -42,6 +43,7 @@ export function App({ store, config, initialUrl }: Props) {
   const [kiosk, setKiosk] = useState(initialUrl.kiosk);
   const [tab, setTab] = useState<'feed' | 'stats'>('feed');
   const [authState, setAuthState] = useState<'checking' | 'required' | 'ready'>('checking');
+  const [authRole, setAuthRole] = useState<'user' | 'admin' | null>(null);
   const [otp, setOtp] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
@@ -51,7 +53,7 @@ export function App({ store, config, initialUrl }: Props) {
     if (config.mode === 'demo') { setAuthState('ready'); return; }
     let active = true;
     fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
-      .then((r) => { if (!active) return; setAuthState(r.ok ? 'ready' : 'required'); })
+      .then(async (r) => { if (!active) return; if (!r.ok) { setAuthState('required'); return; } const identity = await r.json() as { role?: 'user' | 'admin' }; if (!active) return; setAuthRole(identity.role === 'admin' ? 'admin' : 'user'); setAuthState('ready'); })
       .catch(() => { if (active) setAuthState('required'); });
     return () => { active = false; };
   }, [config.mode]);
@@ -131,7 +133,7 @@ export function App({ store, config, initialUrl }: Props) {
   const issues = problems(snap, config);
 
   if (config.mode === 'live' && authState !== 'ready') {
-    return <main className="auth-screen"><form className="auth-card" onSubmit={submitOtp}>
+    return <main className="auth-screen"><section className="public-devices"><p className="auth-eyebrow">PUBLIC · TOP DEVICES</p><h2>Public resolver groups</h2><ul>{['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'].map(id => <li key={id}><code>{id}</code></li>)}</ul><small>Public view lists only these four Client IDs. Query Log collection is not started for public visitors.</small></section><form className="auth-card" onSubmit={submitOtp}>
       <p className="auth-eyebrow">ADGUARD ATLAS · PRIVATE ACCESS</p>
       <h1>{authState === 'checking' ? 'Checking session' : 'Telegram OTP sign-in'}</h1>
       {authState === 'checking' ? <p>Đang kiểm tra phiên đăng nhập…</p> : <>
@@ -178,6 +180,7 @@ export function App({ store, config, initialUrl }: Props) {
               Counters
             </button>
           </nav>
+          {authRole === 'admin' && <AdminPanel />}
           <StatsPanel {...panel} />
           <SidePanel {...panel} />
           <Footer store={store} snap={snap} config={config} />
