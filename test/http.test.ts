@@ -36,12 +36,13 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[] } = {}): Promise<string> {
+async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>> } = {}): Promise<string> {
   const snapshot = (): SnapshotMessage => ({ now: 123, events: options.events ?? [sample], status: { instances: [], geoip: true } });
   app = createAppServer({
     staticDir: dir,
     clientConfig: options.demo ? { ...clientConfig, mode: 'demo' } : clientConfig,
     stream: options.demo ? undefined : { snapshot },
+    publicTopDevices: options.publicTopDevices,
     health: () => ({ status: 'ok' }),
     maxStreamClients: options.maxStreamClients,
     auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => [] } as unknown as AuthStore,
@@ -129,6 +130,19 @@ describe('http server', () => {
       });
       expect(status).toBe(404);
     }
+  });
+
+  it('exposes only the four public aggregate device counters', async () => {
+    const base = await start({ publicTopDevices: async () => ({ pdns: 12, 'pdns-non': 3, 'pdns-yt': 4, 'pdns-child': 5, private: 999 }) });
+    const response = await fetch(base + '/api/public/top-devices');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      source: 'AdGuard Home aggregate statistics',
+      devices: [
+        { id: 'pdns', count: 12 }, { id: 'pdns-non', count: 3 },
+        { id: 'pdns-yt', count: 4 }, { id: 'pdns-child', count: 5 },
+      ],
+    });
   });
 
   it('requires OTP authentication before opening the event stream', async () => {
