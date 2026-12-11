@@ -18,6 +18,7 @@ export interface TelegramBotOptions {
 /** Handles only /otp messages. The Telegram sender ID, never a browser field,
  * is the identity used to issue the one-time code. */
 export class TelegramBot {
+  private readonly lastIssued = new Map<string, number>();
   constructor(private readonly options: TelegramBotOptions) {}
 
   async handle(req: IncomingMessage, rawBody: string): Promise<{ status: number; body: string }> {
@@ -41,6 +42,10 @@ export class TelegramBot {
     }
 
     const id = String(telegramId);
+    const now = Date.now();
+    const previous = this.lastIssued.get(id) ?? 0;
+    if (now - previous < 60_000) return { status: 429, body: 'Rate limited' };
+    this.lastIssued.set(id, now);
     const code = this.options.auth.createOtp(id);
     const text = code
       ? `AdGuard Atlas login code: ${code}\nValid for 15 minutes. Single use. Do not share this code.`
