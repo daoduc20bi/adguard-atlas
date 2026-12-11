@@ -80,11 +80,11 @@ export class AdGuardClient {
 
   private fetchJson(pathname: string): Promise<unknown> {
     const secure = this.base.protocol === 'https:';
-    const path = this.base.pathname.replace(/\\/+$/, '') + pathname;
+    const path = this.base.pathname.replace(/\/+$/, '') + pathname;
     return new Promise((resolve, reject) => {
       const options: https.RequestOptions = {
         method: 'GET',
-        hostname: this.base.hostname.replace(/^\\[|\\]$/g, ''),
+        hostname: this.base.hostname.replace(/^\[|\]$/g, ''),
         port: this.base.port || (secure ? 443 : 80),
         path,
         headers: { Authorization: this.authorization, Accept: 'application/json' },
