@@ -1578,3 +1578,6 @@ a:hover {
 }
 
 .admin-open { position:fixed; z-index:30; top:18px; left:18px; padding:9px 12px; border:1px solid var(--line-strong); border-radius:8px; background:var(--panel); box-shadow:var(--shadow); }
+
+.public-devices li { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.public-devices li strong { font-family:var(--font-mono); font-size:12px; font-weight:600; }
