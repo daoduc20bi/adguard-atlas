@@ -100,7 +100,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
     res.end(body);
   };
   const cookie = (req: http.IncomingMessage, token: string, maxAge: number) => {
-    const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https';
+    const secure = req.headers['x-forwarded-proto'] === 'https';
     return `atlas_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
   };
   const sessionFor = (req: http.IncomingMessage) => {
@@ -109,6 +109,10 @@ export function createAppServer(options: AppServerOptions): AppServer {
     return token && session ? { token, session } : null;
   };
   const server = http.createServer(async (req, res) => {
+    if (req.method === 'POST' && req.headers.origin && req.headers.host) {
+      try { if (new URL(req.headers.origin).host !== req.headers.host) { send(res, 403, 'Origin rejected'); return; } }
+      catch { send(res, 403, 'Origin rejected'); return; }
+    }
     let path: string;
     try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname); }
     catch { send(res, 400, 'Bad request'); return; }
@@ -228,6 +232,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
     res.end(req.method === 'HEAD' ? undefined : body);
   });
 
+  let cleanupTick = 0;
   const heartbeat = setInterval(() => {
     for (const [res, info] of clients) {
       const session = options.auth?.getSession(info.token);
@@ -238,7 +243,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
     }
     notifyCount();
     // Sweep expired sessions and one-time codes even when no browser is connected.
-    options.auth?.pruneExpired();
+    if (++cleanupTick >= 60) { options.auth?.pruneExpired(); cleanupTick = 0; }
     for (const [ip, item] of failedOtp) if (item.resetAt <= Date.now()) failedOtp.delete(ip);
   }, 1000);
   heartbeat.unref();
