@@ -13,7 +13,7 @@ services:
     container_name: adguard-atlas
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       # To try the image first, set DEMO=true and drop everything else below.
       # DEMO: "true"
@@ -38,7 +38,7 @@ services:
       AUTH_PEPPER_FILE: /run/secrets/auth_pepper
       TELEGRAM_BOT_TOKEN_FILE: /run/secrets/telegram_bot_token
       TELEGRAM_WEBHOOK_SECRET_FILE: /run/secrets/telegram_webhook_secret
-      ADMIN_TELEGRAM_IDS: "123456789" # Replace with your numeric Telegram user ID
+      ADMIN_TELEGRAM_IDS: "123456789" # Replace with your numeric Telegram user ID\n      TRUST_PROXY_HEADERS: "true" # Only when Nginx is the sole listener and overwrites X-Real-IP / X-Forwarded-Proto
 
       # POLL_INTERVAL_MS: "2000"
       # WINDOW_MINUTES: "15"
