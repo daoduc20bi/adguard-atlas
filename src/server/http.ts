@@ -113,6 +113,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
   const publicIds = ['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'] as const;
   let publicStatsCache: { at: number; counts: Record<string, number> } | null = null;
   let publicStatsFlight: Promise<Record<string, number>> | null = null;
+  let publicStatsErrorUntil = 0;
   let liveFeedEnabled = true;
   const notifyCount = () => options.onAuthorizedStreamsChanged?.(clients.size);
   const send = (res: http.ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8', extra: Record<string,string> = {}) => {
@@ -138,18 +139,20 @@ export function createAppServer(options: AppServerOptions): AppServer {
     catch { send(res, 400, 'Bad request'); return; }
 
     if (path === '/api/public/top-devices' && req.method === 'GET') {
-      if (!options.publicTopDevices) { send(res, 503, 'Aggregate statistics unavailable'); return; }
+      if (!options.publicTopDevices || Date.now() < publicStatsErrorUntil) { send(res, 503, 'Aggregate statistics unavailable'); return; }
       try {
         if (!publicStatsCache || Date.now() - publicStatsCache.at >= 30_000) {
           if (!publicStatsFlight) {
             publicStatsFlight = options.publicTopDevices().finally(() => { publicStatsFlight = null; });
           }
           const counts = await publicStatsFlight;
+          publicStatsErrorUntil = 0;
           publicStatsCache = { at: Date.now(), counts };
         }
         const devices = publicIds.map((id) => ({ id, count: Math.max(0, Math.floor(Number(publicStatsCache?.counts[id]) || 0)) }));
         send(res, 200, JSON.stringify({ source: 'AdGuard Home aggregate statistics', devices }), 'application/json; charset=utf-8');
       } catch {
+        publicStatsErrorUntil = Date.now() + 15_000;
         send(res, 503, 'Aggregate statistics unavailable');
       }
       return;
