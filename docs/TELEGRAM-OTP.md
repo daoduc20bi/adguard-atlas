@@ -41,7 +41,7 @@ ADGUARD_2_NAME: "secondary"
 
 Also add `adguard_2_password` to the service's `secrets:` list and define its file under the top-level `secrets:` section. The instance name is part of every client ACL mapping and must remain stable.
 
-Set `HOME_LAT` and `HOME_LON` to the map's origin. Keep the service behind HTTPS; the session cookie is marked Secure when the reverse proxy sends `X-Forwarded-Proto: https`.
+Set `HOME_LAT` and `HOME_LON` to the map's origin. Compose binds Atlas to `127.0.0.1:8080`; keep it behind HTTPS Nginx. Set `TRUST_PROXY_HEADERS=true` only when Nginx is the sole path to Atlas and overwrites (does not append) `X-Real-IP` and `X-Forwarded-Proto`. This controls both client-IP rate limiting and the Secure cookie flag. Never enable it if clients can connect directly to Atlas.
 
 ## 3. Register the Telegram webhook
 
