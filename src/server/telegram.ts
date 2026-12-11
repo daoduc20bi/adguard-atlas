@@ -1,3 +1,4 @@
+import { request } from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import type { AuthStore } from './auth';
 
@@ -37,7 +38,7 @@ export class TelegramBot {
     if (!message?.text || !Number.isSafeInteger(telegramId) || !Number.isSafeInteger(chatId) || message.chat?.type !== 'private' || chatId !== telegramId) {
       return { status: 200, body: 'Ignored' };
     }
-    if (!/^\/otp(?:@\w+)?(?:\s|$)/i.test(message.text.trim())) {
+    if (!/^\\/otp(?:@\\w+)?(?:\\s|$)/i.test(message.text.trim())) {
       return { status: 200, body: 'Ignored' };
     }
 
@@ -48,21 +49,56 @@ export class TelegramBot {
     this.lastIssued.set(id, now);
     const code = this.options.auth.createOtp(id);
     const text = code
-      ? `AdGuard Atlas login code: ${code}\nValid for 15 minutes. Single use. Do not share this code.`
+      ? `AdGuard Atlas login code: ${code}\\nValid for 15 minutes. Single use. Do not share this code.`
       : 'This Telegram account is not registered or has been disabled. Contact the administrator.';
     await this.sendMessage(String(chatId), text);
     return { status: 200, body: 'OK' };
   }
 
   private async sendMessage(chatId: string, text: string): Promise<void> {
-    const response = await fetch(`https://api.telegram.org/bot${this.options.token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
-      signal: AbortSignal.timeout(10_000),
+    await new Promise<void>((resolve, reject) => {
+      const req = request(
+        `https://api.telegram.org/bot${this.options.token}/sendMessage`,
+        {
+          method: 'POST',
+          family: 4,
+          headers: { 'content-type': 'application/json' },
+        },
+        (response) => {
+          let body = '';
+          response.setEncoding('utf8');
+          response.on('data', (chunk: string) => {
+            body += chunk;
+          });
+          response.on('error', reject);
+          response.on('aborted', () => reject(new Error('Telegram API response aborted')));
+          response.on('end', () => {
+            const status = response.statusCode ?? 0;
+            if (status < 200 || status >= 300) {
+              reject(new Error(`Telegram API returned HTTP ${status}`));
+              return;
+            }
+            let result: { ok?: boolean };
+            try {
+              result = JSON.parse(body) as { ok?: boolean };
+            } catch (error) {
+              reject(error);
+              return;
+            }
+            if (!result.ok) {
+              reject(new Error('Telegram rejected sendMessage'));
+              return;
+            }
+            resolve();
+          });
+        },
+      );
+
+      req.setTimeout(10_000, () => {
+        req.destroy(new Error('Telegram API request timed out'));
+      });
+      req.on('error', reject);
+      req.end(JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }));
     });
-    if (!response.ok) throw new Error(`Telegram API returned HTTP ${response.status}`);
-    const result = (await response.json()) as { ok?: boolean };
-    if (!result.ok) throw new Error('Telegram rejected sendMessage');
   }
 }
