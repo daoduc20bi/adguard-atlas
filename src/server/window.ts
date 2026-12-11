@@ -30,6 +30,8 @@ export class EventWindow {
     return this.events.slice();
   }
 
+  clear(): void { this.events = []; }
+
   get size(): number {
     return this.events.length;
   }
