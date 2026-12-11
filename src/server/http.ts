@@ -268,7 +268,8 @@ export function createAppServer(options: AppServerOptions): AppServer {
         }
       } else {
         for (const [res, info] of clients) {
-          if (options.auth?.getSession(info.token)) res.write(`event: status\ndata: ${JSON.stringify(data)}\n\n`);
+          const session = options.auth?.getSession(info.token);
+          if (session) res.write(`event: status\ndata: ${JSON.stringify(filterStatus(data, session, options.auth!))}\n\n`);
           else { res.end(); clients.delete(res); }
         }
       }
