@@ -43,6 +43,7 @@ export class Pipeline {
         t: Number(ns / 1_000_000n),
         instance,
         client: masker ? masker.device(device) : device,
+        clientId: entry.client ?? '',
         domain: masker ? masker.domain(domain) : domain,
         qtype: entry.question?.type ?? '',
         cls,
