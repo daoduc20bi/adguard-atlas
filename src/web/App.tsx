@@ -4,6 +4,7 @@ import { Footer, KioskCaption, Notices, problems, TopBar } from './components/Ch
 import { Icon } from './components/bits';
 import { SidePanel, StatsPanel } from './components/Panels';
 import { AdminPanel } from './components/AdminPanel';
+import { PublicDevices } from './components/PublicDevices';
 import { remember, type UrlOptions } from './config';
 import type { Padding } from './map/AtlasMap';
 import { MapView } from './MapView';
@@ -133,7 +134,7 @@ export function App({ store, config, initialUrl }: Props) {
   const issues = problems(snap, config);
 
   if (config.mode === 'live' && authState !== 'ready') {
-    return <main className="auth-screen"><section className="public-devices"><p className="auth-eyebrow">PUBLIC · TOP DEVICES</p><h2>Public resolver groups</h2><ul>{['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'].map(id => <li key={id}><code>{id}</code></li>)}</ul><small>Public view lists only these four Client IDs. Query Log collection is not started for public visitors.</small></section><form className="auth-card" onSubmit={submitOtp}>
+    return <main className="auth-screen"><PublicDevices /><form className="auth-card" onSubmit={submitOtp}>
       <p className="auth-eyebrow">ADGUARD ATLAS · PRIVATE ACCESS</p>
       <h1>{authState === 'checking' ? 'Checking session' : 'Telegram OTP sign-in'}</h1>
       {authState === 'checking' ? <p>Đang kiểm tra phiên đăng nhập…</p> : <>
