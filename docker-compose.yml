@@ -2,8 +2,7 @@
 #
 #   docker compose up -d            then open http://<host>:8080
 #
-# The app has no login of its own: publish the port on a trusted network only, or
-# put it behind a reverse proxy that authenticates.
+# Live mode requires Telegram OTP authentication. Keep this service behind HTTPS.
 
 services:
   adguard-atlas:
@@ -58,7 +57,7 @@ services:
     #   - ./GeoLite2-City.mmdb:/data/GeoLite2-City.mmdb:ro
     # and add to environment:  GEOIP_DB: /data/GeoLite2-City.mmdb
 
-    # Hardening. The container writes nothing, so it needs no volume and no tmpfs.
+    # Persistent SQLite stores Telegram users, ACL and audit metadata only; DNS query events stay in RAM.
     read_only: true
     cap_drop:
       - ALL
