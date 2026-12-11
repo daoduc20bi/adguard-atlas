@@ -84,9 +84,17 @@ function readBody(req: http.IncomingMessage, max = 8192): Promise<string> {
   });
 }
 function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStore): AtlasEvent[] {
-  if (session.role === 'admin') return events;
-  const allowed = auth.allowedClients(session);
-  return events.filter((event) => allowed.some((c) => c.instance === event.instance && (c.clientId === event.clientId || c.clientId === event.clientAddress || c.clientId === event.client)));
+  const allowed = session.role === 'admin' ? null : auth.allowedClients(session);
+  return events.filter((event) => session.role === 'admin' || allowed!.some((c) =>
+    c.instance === event.instance && (c.clientId === event.clientId || c.clientId === event.clientAddress || c.clientId === event.client),
+  )).map(({ clientId: _clientId, clientAddress: _clientAddress, ...event }) => event);
+}
+
+function filterStatus(data: unknown, session: AuthSession, auth: AuthStore): unknown {
+  if (session.role === 'admin' || !data || typeof data !== 'object' || !('instances' in data)) return data;
+  const allowedInstances = new Set(auth.allowedClients(session).map((item) => item.instance));
+  const status = data as { instances: Array<{ name: string }> };
+  return { ...status, instances: status.instances.filter((item) => allowedInstances.has(item.name)) };
 }
 
 export function createAppServer(options: AppServerOptions): AppServer {
