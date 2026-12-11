@@ -105,6 +105,7 @@ async function main(): Promise<void> {
       name: instance.name,
       intervalMs: config.pollIntervalMs,
       onEntries: (entries) => {
+        if (!pollingActive) return;
         const events = pipeline.process(instance.name, entries);
         if (events.length === 0) return;
         window.push(events);
