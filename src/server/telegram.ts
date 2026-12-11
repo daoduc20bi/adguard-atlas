@@ -5,7 +5,7 @@ interface TelegramUpdate {
   message?: {
     text?: string;
     from?: { id?: number };
-    chat?: { id?: number };
+    chat?: { id?: number; type?: string };
   };
 }
 
@@ -34,7 +34,7 @@ export class TelegramBot {
     const message = update.message;
     const telegramId = message?.from?.id;
     const chatId = message?.chat?.id;
-    if (!message?.text || !Number.isSafeInteger(telegramId) || !Number.isSafeInteger(chatId)) {
+    if (!message?.text || !Number.isSafeInteger(telegramId) || !Number.isSafeInteger(chatId) || message.chat?.type !== 'private' || chatId !== telegramId) {
       return { status: 200, body: 'Ignored' };
     }
     if (!/^\/otp(?:@\w+)?(?:\s|$)/i.test(message.text.trim())) {
