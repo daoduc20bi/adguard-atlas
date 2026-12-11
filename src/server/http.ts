@@ -59,7 +59,7 @@ export interface AppServerOptions {
   telegram?: TelegramBot;
   publicTopDevices?: () => Promise<Record<string, number>>;
   onAuthorizedStreamsChanged?: (count: number) => void;
-  maxStreamClients?: number;
+  maxStreamClients?: number;\n  trustProxyHeaders?: boolean;
 }
 export interface AppServer {
   server: http.Server;
@@ -121,7 +121,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
     res.end(body);
   };
   const cookie = (req: http.IncomingMessage, token: string, maxAge: number) => {
-    const secure = req.headers['x-forwarded-proto'] === 'https';
+    const secure = options.trustProxyHeaders === true && req.headers['x-forwarded-proto'] === 'https';
     return `atlas_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
   };
   const sessionFor = (req: http.IncomingMessage) => {
@@ -168,7 +168,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
     if (path === '/api/auth/verify' && req.method === 'POST' && options.auth) {
       if (req.headers.origin && req.headers.host && new URL(req.headers.origin).host !== req.headers.host) { send(res, 403, 'Origin rejected'); return; }
       try {
-        const ip = req.socket.remoteAddress ?? 'unknown';
+        const forwardedIp = options.trustProxyHeaders === true ? req.headers['x-real-ip'] : undefined;\n        const ip = (typeof forwardedIp === 'string' && forwardedIp.length <= 64 ? forwardedIp : req.socket.remoteAddress) ?? 'unknown';
         const now = Date.now();
         const limit = failedOtp.get(ip);
         if (limit && limit.resetAt > now && limit.count >= 5) { send(res, 429, 'Too many attempts'); return; }
