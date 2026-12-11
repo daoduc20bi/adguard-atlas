@@ -1543,3 +1543,33 @@ a:hover {
 .auth-card small { color: #929daf; line-height: 1.5; }
 .auth-card .auth-error { color: #ff9292; }
 .auth-logout { position: fixed; z-index: 20; top: 18px; right: 18px; }
+
+
+/* --- public allowlist and admin console ------------------------------------ */
+.public-devices { width:min(360px, calc(100vw - 32px)); padding:22px; border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--panel); box-shadow:var(--shadow); }
+.public-devices h2 { margin:8px 0 12px; font-size:18px; }
+.public-devices ul { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+.public-devices li { padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:var(--raised); }
+.public-devices small { color:var(--text-2); line-height:1.5; }
+.admin-panel { position:fixed; z-index:5; top:86px; left:16px; width:min(520px, calc(100vw - 32px)); max-height:calc(100vh - 110px); overflow:auto; padding:18px; border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--panel); box-shadow:var(--shadow); }
+.admin-head,.admin-list li { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.admin-head { margin-bottom:16px; }
+.admin-head h2 { font-size:18px; }
+.admin-panel h3,.admin-form h3 { margin:16px 0 8px; color:var(--text-2); font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
+.admin-panel button,.admin-form button { padding:7px 10px; border:1px solid var(--line-strong); border-radius:7px; background:var(--raised); font-size:11px; }
+.admin-panel button:disabled,.admin-form button:disabled { opacity:.5; }
+.admin-form { display:grid; grid-template-columns:1fr auto; gap:7px; margin:10px 0; padding:12px; border:1px solid var(--line); border-radius:10px; }
+.admin-form h3 { grid-column:1/-1; margin:0 0 3px; }
+.admin-form input,.admin-form select { min-width:0; width:100%; padding:8px; border:1px solid var(--line-strong); border-radius:7px; background:var(--panel-solid); }
+.admin-columns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.admin-columns .admin-form { grid-template-columns:1fr; align-content:start; }
+.admin-list { display:grid; gap:5px; }
+.admin-list li { padding:7px 0; border-bottom:1px solid var(--line); font-size:11px; }
+.admin-list code { overflow-wrap:anywhere; font-family:var(--font-mono); color:var(--text-2); }
+.admin-list span { color:var(--text-2); }
+.admin-panel h3 small { font-weight:400; text-transform:none; letter-spacing:0; }
+@media (max-width:700px) {
+  .auth-screen { flex-direction:column; overflow:auto; padding:20px 12px; }
+  .admin-panel { top:auto; bottom:12px; left:12px; width:calc(100vw - 24px); max-height:42vh; }
+  .admin-columns { grid-template-columns:1fr; }
+}
