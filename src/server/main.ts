@@ -82,6 +82,12 @@ async function main(): Promise<void> {
     auth,
     telegram,
     trustProxyHeaders: config.trustProxyHeaders,
+    aggregateTopDevices: async () => {
+      const perInstance = await Promise.all(aghClients.map((client) => client.fetchAllTopDeviceCounts()));
+      return perInstance.flatMap((counts, index) => Object.entries(counts).map(([id, count]) => ({
+        instance: config.instances[index]!.name, id, count,
+      })));
+    },
     publicTopDevices: async () => {
       const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds)));
       return Object.fromEntries(publicIds.map((id) => [id, perInstance.reduce((sum, counts) => sum + (counts[id] ?? 0), 0)]));
