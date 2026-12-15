@@ -50,6 +50,7 @@ export function App({ store, config, initialUrl, startSource }: Props) {
   const [authBusy, setAuthBusy] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [authorizedClientIds, setAuthorizedClientIds] = useState<string[]>([]);
   const bare = kiosk && initialUrl.bare;
 
   useEffect(() => {
@@ -64,6 +65,19 @@ export function App({ store, config, initialUrl, startSource }: Props) {
   useEffect(() => {
     if (config.mode === 'demo' || authState === 'ready') startSource();
   }, [config.mode, authState, startSource]);
+
+  useEffect(() => {
+    if (config.mode !== 'live' || authState !== 'ready') { setAuthorizedClientIds([]); return; }
+    let active = true;
+    fetch('/api/auth/client-ids', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Client ID catalog unavailable');
+        return response.json() as Promise<{ clients: string[] }>;
+      })
+      .then((payload) => { if (active) setAuthorizedClientIds([...new Set(payload.clients.filter((id) => typeof id === 'string' && id.length > 0))]); })
+      .catch(() => { if (active) setAuthorizedClientIds([]); });
+    return () => { active = false; };
+  }, [config.mode, authState, authRole]);
 
   const submitOtp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setAuthBusy(true); setAuthError('');
@@ -136,7 +150,7 @@ export function App({ store, config, initialUrl, startSource }: Props) {
 
   const padding = bare ? PADDING.bare : kiosk ? PADDING.kiosk : wide ? PADDING.wide : PADDING.narrow;
   const labels = kiosk ? 12 : wide ? 8 : 4;
-  const panel = { store, snap, windowMinutes: config.windowMinutes, privacyForced: config.privacyForced, adminMode: authRole === 'admin' };
+  const panel = { store, snap, windowMinutes: config.windowMinutes, privacyForced: config.privacyForced, adminMode: authRole === 'admin', deviceOptions: authorizedClientIds };
   const issues = config.mode === 'demo' || authRole === 'admin' ? problems(snap, config) : [];
 
   const isPublic = config.mode === 'live' && authState !== 'ready';
