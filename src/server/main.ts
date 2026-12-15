@@ -106,6 +106,7 @@ async function main(): Promise<void> {
     const poller = new Poller(aghClients[index]!, {
       name: instance.name,
       intervalMs: config.pollIntervalMs,
+      initialWindowMs: config.windowMinutes * 60_000,
       onEntries: (entries) => {
         const events = pipeline.process(instance.name, entries);
         if (events.length === 0) return;
