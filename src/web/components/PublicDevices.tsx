@@ -22,9 +22,9 @@ export function PublicDevices() {
     return () => { active = false; };
   }, []);
 
-  return <section className="public-devices">
-    <p className="auth-eyebrow">PUBLIC · TOP DEVICES</p>
-    <h2>Public resolver groups</h2>
+  return <section className="public-devices public-client-stats">
+    <p className="eyebrow">PUBLIC CLIENT IDS</p>
+    <h2>Public Client ID statistics</h2>
     <ul>{(devices.length ? devices : IDS.map((id) => ({ id, count: 0 }))).map((device) => <li key={device.id}>
       <code>{device.id}</code><strong>{available ? new Intl.NumberFormat().format(device.count) : '—'}</strong>
     </li>)}</ul>
