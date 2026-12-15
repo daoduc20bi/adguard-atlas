@@ -5,7 +5,7 @@ type Grant = { viewerId: string; subjectId: string };
 type Mapping = { subjectId: string; instance: string; clientId: string };
 type CatalogClient = { instance: string; name: string; id: string };
 type Audit = { actorId: string | null; action: string; target: string | null; createdAt: number };
-type Overview = { users: { total: number; active: number; disabled: number; admins: number }; aclGrants: number; clientMappings: number; liveFeedEnabled: boolean; core: { status?: string; version?: string; uptimeSeconds?: number; geoip?: boolean; instances?: Array<{ name: string; state: string; message?: string }> } };
+type Overview = { users: { total: number; active: number; disabled: number; admins: number }; aclGrants: number; clientMappings: number; liveFeedEnabled: boolean; actorTelegramId: string; core: { status?: string; version?: string; uptimeSeconds?: number; geoip?: boolean; instances?: Array<{ name: string; state: string; message?: string }> } };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, credentials: 'same-origin', cache: 'no-store',
@@ -123,7 +123,7 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
       {u.active && <select aria-label={'Role for ' + u.telegramId} value={u.role} disabled={busy} onChange={e => void act(() => api('/api/admin/users/role', { method: 'POST', body: JSON.stringify({ telegramId: u.telegramId, role: e.target.value }) }))}>
         <option value="user">User</option><option value="admin">Admin</option>
       </select>}
-      {u.active && <button type="button" disabled={busy || (users.filter(x => x.active && x.role === 'admin').length <= 1 && u.role === 'admin')} onClick={() => void act(() => api('/api/admin/users/disable', { method: 'POST', body: JSON.stringify({ telegramId: u.telegramId }) }))}>Disable</button>}
+      {u.active && <button type="button" disabled={busy || u.telegramId === overview?.actorTelegramId || (users.filter(x => x.active && x.role === 'admin').length <= 1 && u.role === 'admin')} onClick={() => void act(() => api('/api/admin/users/disable', { method: 'POST', body: JSON.stringify({ telegramId: u.telegramId }) }))}>Disable</button>}
     </li>)}</ul>
     <h3>ACL grants</h3>
     <ul className="admin-list">{grants.map(g => <li key={g.viewerId + ':' + g.subjectId}><code>{g.viewerId} → {g.subjectId}</code>
