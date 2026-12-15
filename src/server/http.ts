@@ -121,6 +121,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
   let publicStatsErrorUntil = 0;
   let aggregateStatsCache: { at: number; devices: Array<{ instance: string; id: string; count: number }> } | null = null;
   let aggregateStatsFlight: Promise<Array<{ instance: string; id: string; count: number }>> | null = null;
+  let publicAggregateCache: { at: number; stats: PublicAggregateStats } | null = null;
   let liveFeedEnabled = true;
   const notifyCount = () => options.onAuthorizedStreamsChanged?.(clients.size);
   const send = (res: http.ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8', extra: Record<string,string> = {}) => {
@@ -174,8 +175,12 @@ export function createAppServer(options: AppServerOptions): AppServer {
     if (path === '/api/public/stats' && req.method === 'GET') {
       if (!options.publicAggregateStats) { send(res, 503, 'Aggregate statistics unavailable'); return; }
       try {
+        // Cache briefly so multiple public viewers do not repeatedly aggregate the full event window.
+        if (!publicAggregateCache || Date.now() - publicAggregateCache.at >= 2_000) {
+          publicAggregateCache = { at: Date.now(), stats: options.publicAggregateStats() };
+        }
         // This endpoint returns aggregate counters only: no raw events, Client IDs, or instance metadata.
-        send(res, 200, JSON.stringify(options.publicAggregateStats()), 'application/json; charset=utf-8');
+        send(res, 200, JSON.stringify(publicAggregateCache.stats), 'application/json; charset=utf-8');
       } catch {
         send(res, 503, 'Aggregate statistics unavailable');
       }
