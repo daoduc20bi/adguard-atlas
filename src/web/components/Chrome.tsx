@@ -167,10 +167,21 @@ export function TopBar({
       </div>
       {config.mode === 'live' && (
         <div className="account-actions">
-          {authRole === 'admin' && <button type="button" onClick={onAdminConsole}>Open Admin Console</button>}
-          {authRole !== null
-            ? <button type="button" onClick={onSignOut}>Sign out</button>
-            : <button type="button" onClick={onLogin}>Login</button>}
+          <div className="account-actions-desktop">
+            {authRole === 'admin' && <button type="button" onClick={onAdminConsole}>Open Admin Console</button>}
+            {authRole !== null
+              ? <button type="button" onClick={onSignOut}>Sign out</button>
+              : <button type="button" onClick={onLogin}>Login</button>}
+          </div>
+          <details className="account-menu">
+            <summary aria-label="Account menu">Account</summary>
+            <div className="account-menu-items">
+              {authRole === 'admin' && <button type="button" onClick={onAdminConsole}>Open Admin Console</button>}
+              {authRole !== null
+                ? <button type="button" onClick={onSignOut}>Sign out</button>
+                : <button type="button" onClick={onLogin}>Login</button>}
+            </div>
+          </details>
         </div>
       )}
     </header>
