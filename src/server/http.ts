@@ -279,11 +279,8 @@ export function createAppServer(options: AppServerOptions): AppServer {
           if (typeof body.enabled !== 'boolean') { send(res, 400, 'Invalid feed state'); return; }
           liveFeedEnabled = body.enabled;
           options.auth.audit(auth.session.telegramId, liveFeedEnabled ? 'live_feed.enable' : 'live_feed.disable', null);
-          if (!liveFeedEnabled) {
-            for (const stream of clients.keys()) stream.end();
-            clients.clear();
-            notifyCount();
-          }
+          // Do not close SSE connections: OFF pauses event delivery only.
+          // Existing clients remain connected and resume without a page reload.
           send(res, 200, JSON.stringify({ enabled: liveFeedEnabled }), 'application/json; charset=utf-8'); return;
         }
         if (path === '/api/admin/users' && req.method === 'GET') {
@@ -332,10 +329,11 @@ export function createAppServer(options: AppServerOptions): AppServer {
       if (req.method !== 'GET' || !options.stream || !options.auth) { send(res, 404, 'Not found'); return; }
       const auth = sessionFor(req);
       if (!auth) { send(res, 401, 'OTP authentication required'); return; }
-      if (!liveFeedEnabled) { send(res, 503, 'Live Feed is disabled by the administrator'); return; }
       if (clients.size >= maxClients) { send(res, 503, 'Too many open streams'); return; }
       const snapshot = options.stream.snapshot();
-      const safeSnapshot = { ...snapshot, events: filterEvents(snapshot.events, auth.session, options.auth), status: filterStatus(snapshot.status, auth.session) as SnapshotMessage['status'] };
+      // Keep SSE connections alive while Live Feed is OFF. This preserves the
+      // core connection state and lets event delivery resume immediately on ON.
+      const safeSnapshot = { ...snapshot, events: liveFeedEnabled ? filterEvents(snapshot.events, auth.session, options.auth) : [], status: filterStatus(snapshot.status, auth.session) as SnapshotMessage['status'] };
       res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
       res.write(`retry: 3000\nevent: snapshot\ndata: ${JSON.stringify(safeSnapshot)}\n\n`);
@@ -374,6 +372,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
     server,
     broadcast(event, data) {
       if (event === 'events') {
+        if (!liveFeedEnabled) return;
         for (const [res, info] of clients) {
           const session = options.auth?.getSession(info.token);
           if (!session) { res.end(); clients.delete(res); continue; }
