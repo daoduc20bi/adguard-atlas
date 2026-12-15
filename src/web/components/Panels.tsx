@@ -236,7 +236,7 @@ function FeedRow({ e, store, snap, forced }: { e: AtlasEvent; store: AtlasStore;
           <Domain value={e.domain} privacy={snap.privacy} />
         </span>
         <span className="row-meta">
-          <span className="row-device">{deviceLabel(store, e.client, snap, forced)}</span>
+          <span className="row-device">{deviceLabel(store, e.clientId || e.client, snap, forced)}{!snap.privacy && e.clientId && e.clientId !== e.client ? ` · ${e.client}` : ''}</span>
           <span className="row-where">{whereOf(e)}</span>
         </span>
       </span>
