@@ -51,8 +51,8 @@ export class AdGuardClient {
       'Basic ' + Buffer.from(`${instance.user}:${instance.password}`, 'utf8').toString('base64');
   }
 
-  /** Aggregate-only client counters from AGH statistics; never reads /control/querylog. */
-  async fetchTopDeviceCounts(publicIds: string[]): Promise<Record<string, number>> {
+  /** All configured client counters from AGH aggregate statistics; never reads Query Log. */
+  async fetchAllTopDeviceCounts(): Promise<Record<string, number>> {
     const [statsRaw, clientsRaw] = await Promise.all([
       this.fetchJson('/control/stats'),
       this.fetchJson('/control/clients'),
@@ -66,15 +66,18 @@ export class AdGuardClient {
       }
     }
     const result: Record<string, number> = {};
-    for (const id of publicIds) result[id] = 0;
-    // AdGuard client names are labels and may group multiple independent IDs.
-    // Attribute counters to each exact configured ID instead of aggregating by name.
     for (const client of clientList.clients ?? []) {
       for (const id of new Set([...(client.ids ?? []), ...(client.ip_addrs ?? [])])) {
-        if (Object.hasOwn(result, id)) result[id] = (result[id] ?? 0) + (byAddress.get(id) ?? 0);
+        result[id] = (result[id] ?? 0) + (byAddress.get(id) ?? 0);
       }
     }
     return result;
+  }
+
+  /** Aggregate-only counters for the fixed public Client IDs. */
+  async fetchTopDeviceCounts(publicIds: string[]): Promise<Record<string, number>> {
+    const all = await this.fetchAllTopDeviceCounts();
+    return Object.fromEntries(publicIds.map((id) => [id, all[id] ?? 0]));
   }
 
   private fetchJson(pathname: string): Promise<unknown> {
