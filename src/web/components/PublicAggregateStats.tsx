@@ -76,7 +76,7 @@ export function PublicAggregateStats({ windowMinutes }: { windowMinutes: number 
         return <i key={index} style={{
           '--h': `${total === 0 ? 0 : Math.max(4, total / max * 100)}%`,
           '--blocked': total === 0 ? '0%' : `${bucket[1] / total * 100}%`,
-        } as React.CSSProperties} />;
+        } as CSSProperties} />;
       })}
     </div>}
     <div className="spark-axis" aria-hidden><span>−{windowMinutes} min</span><span>now</span></div>
