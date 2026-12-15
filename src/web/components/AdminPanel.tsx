@@ -129,7 +129,7 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
     <h3>Telegram users</h3>
     <ul className="admin-list">{users.map(u => <li key={u.telegramId}><code>{u.telegramId}</code>
       <span>{u.active ? 'active' : 'disabled'} · {mappings.filter(m => m.subjectId === u.telegramId).length} Client IDs · {grants.filter(g => g.subjectId === u.telegramId).length} viewers</span>
-      {u.active && <select aria-label={'Role for ' + u.telegramId} value={u.role} disabled={busy} onChange={e => void act(() => api('/api/admin/users/role', { method: 'POST', body: JSON.stringify({ telegramId: u.telegramId, role: e.target.value }) }))}>
+      {u.active && <select aria-label={'Role for ' + u.telegramId} value={u.role} disabled={busy || (u.role === 'admin' && users.filter(x => x.active && x.role === 'admin').length <= 1)} onChange={e => void act(() => api('/api/admin/users/role', { method: 'POST', body: JSON.stringify({ telegramId: u.telegramId, role: e.target.value }) }))}>
         <option value="user">User</option><option value="admin">Admin</option>
       </select>}
       {u.active && <button type="button" disabled={busy || u.telegramId === overview?.actorTelegramId || (users.filter(x => x.active && x.role === 'admin').length <= 1 && u.role === 'admin')} onClick={() => void act(() => api('/api/admin/users/disable', { method: 'POST', body: JSON.stringify({ telegramId: u.telegramId }) }))}>Disable</button>}
