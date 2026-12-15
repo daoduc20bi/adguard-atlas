@@ -9,6 +9,8 @@ import type { ConnectionState } from './sources/types';
 
 export interface Filters {
   device: string | null;
+  /** Admin multi-select; empty means use the legacy single device or all devices. */
+  deviceIds: string[];
   instance: string | null;
   classes: Record<QueryClass, boolean>;
   text: string;
@@ -93,6 +95,7 @@ export function placeKey(dest: Destination): string {
 export function defaultFilters(): Filters {
   return {
     device: null,
+    deviceIds: [],
     instance: null,
     classes: { allowed: true, blocked: true, local: true, noanswer: true },
     text: '',
@@ -101,7 +104,7 @@ export function defaultFilters(): Filters {
 
 export function filtersActive(f: Filters): number {
   return (
-    (f.device ? 1 : 0) +
+    (f.device || f.deviceIds.length > 0 ? 1 : 0) +
     (f.instance ? 1 : 0) +
     (f.text.trim() ? 1 : 0) +
     QUERY_CLASSES.filter((c) => !f.classes[c]).length
@@ -300,7 +303,8 @@ export class AtlasStore {
 
   /** Everything except the class filter. */
   private matchesBase(e: AtlasEvent, f: Filters, words: string[]): boolean {
-    if (f.device && (e.clientId || e.client) !== f.device) return false;
+    const deviceKey = e.clientId || e.client;
+    if (f.deviceIds.length > 0 ? !f.deviceIds.includes(deviceKey) : f.device && deviceKey !== f.device) return false;
     if (f.instance && e.instance !== f.instance) return false;
     if (words.length > 0) {
       const domain = e.domain.toLowerCase();
