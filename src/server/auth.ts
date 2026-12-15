@@ -83,6 +83,10 @@ export class AuthStore {
 
   addUser(telegramId: string, role: UserRole = 'user', actorId: string | 'bootstrap' = 'bootstrap'): void {
     if (!validTelegramId(telegramId)) throw new Error('Invalid Telegram ID');
+    const existing = this.db.prepare('SELECT role, active FROM users WHERE telegram_id=?').get(telegramId) as { role: UserRole; active: number } | undefined;
+    if (actorId !== 'bootstrap' && existing?.active === 1 && existing.role === 'admin' && role !== 'admin' && this.activeAdminCount() <= 1) {
+      throw new Error('Cannot demote the last active administrator');
+    }
     this.db.prepare(
       'INSERT INTO users(telegram_id, role, active, created_at) VALUES(?, ?, 1, ?) ON CONFLICT(telegram_id) DO UPDATE SET role=excluded.role, active=1',
     ).run(telegramId, role, Date.now());
