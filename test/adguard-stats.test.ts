@@ -11,11 +11,12 @@ describe('aggregate public device statistics', () => {
       expect(req.headers.authorization).toBe('Basic ' + Buffer.from('atlas:secret').toString('base64'));
       res.setHeader('content-type', 'application/json');
       if (req.url === '/control/stats') {
-        res.end(JSON.stringify({ top_clients: [{ '192.0.2.1': 10 }, { '192.0.2.2': 5 }, { '192.0.2.3': 900 }] }));
+        res.end(JSON.stringify({ top_clients: [{ pdns: 10 }, { 'pdns-non': 5 }, { private: 900 }] }));
       } else if (req.url === '/control/clients') {
         res.end(JSON.stringify({ clients: [
-          { name: 'pdns', ids: ['192.0.2.1', '192.0.2.2'] },
-          { name: 'private-device', ids: ['192.0.2.3'] },
+          { name: 'Shared display name', ids: ['pdns'] },
+          { name: 'Shared display name', ids: ['pdns-non'] },
+          { name: 'Private device', ids: ['private'] },
         ] }));
       } else {
         res.statusCode = 404; res.end('{}');
@@ -26,12 +27,12 @@ describe('aggregate public device statistics', () => {
       const address = server.address();
       if (!address || typeof address === 'string') throw new Error('No test server address');
       const instance: InstanceConfig = {
-        index: 1, name: 'primary', url: `http://127.0.0.1:${address.port}`,
+        index: 1, name: 'dnscore1', legacyName: 'primary', url: `http://127.0.0.1:${address.port}`,
         user: 'atlas', password: 'secret', insecureTls: false,
       };
       const client = new AdGuardClient(instance);
       expect(await client.fetchTopDeviceCounts(['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'])).toEqual({
-        pdns: 15, 'pdns-non': 0, 'pdns-yt': 0, 'pdns-child': 0,
+        pdns: 10, 'pdns-non': 5, 'pdns-yt': 0, 'pdns-child': 0,
       });
       expect(new Set(requestPaths)).toEqual(new Set(['/control/stats', '/control/clients']));
     } finally {
