@@ -572,6 +572,32 @@ export class AtlasMap {
     ctx.beginPath();
     path(this.world.land);
     ctx.stroke();
+
+    // Geographic annotation in the East Sea, east of Vietnam. It follows the
+    // projection and zoom rather than being pinned to screen coordinates.
+    this.drawVietnamSovereigntyLabel(ctx);
+  }
+
+  private drawVietnamSovereigntyLabel(ctx: CanvasRenderingContext2D): void {
+    const [x, y] = this.project(113.5, 13.5);
+    if (x < -180 || y < -80 || x > this.width + 180 || y > this.height + 80) return;
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = this.palette.halo;
+    ctx.fillStyle = this.palette.label;
+
+    ctx.font = `600 9.5px ${this.font}`;
+    ctx.strokeText('HOÀNG SA – TRƯỜNG SA', x, y - 6);
+    ctx.fillText('HOÀNG SA – TRƯỜNG SA', x, y - 6);
+
+    ctx.font = `500 8px ${this.font}`;
+    ctx.strokeText('THUỘC CHỦ QUYỀN VIỆT NAM', x, y + 6);
+    ctx.fillText('THUỘC CHỦ QUYỀN VIỆT NAM', x, y + 6);
+    ctx.restore();
   }
 
   /**
