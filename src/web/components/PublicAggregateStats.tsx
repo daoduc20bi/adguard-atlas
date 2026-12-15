@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { QueryClass } from '../../shared/types';
 import { PublicDevices } from './PublicDevices';
 import { fmt, fmtCompact, fmtShare } from './bits';
@@ -27,7 +27,7 @@ function TopRows({ title, rows, countries = false }: { title: string; rows: Row[
     <h3 className="eyebrow">{title}</h3>
     {rows.length === 0 ? <p className="empty">Waiting for aggregate data…</p> : <ol className="bars">
       {rows.map((row) => <li key={row.key}>
-        <div className="bar" style={{ '--w': Math.max(0.02, row.count / max).toFixed(3) } as React.CSSProperties}>
+        <div className="bar" style={{ '--w': Math.max(0.02, row.count / max).toFixed(3) } as CSSProperties}>
           <span className={countries ? 'bar-label' : 'bar-label mono'}>{countries && row.cc ? <span className="cc">{row.cc}</span> : null}{row.label}</span>
           <span className="bar-count">{fmtCompact(row.count)}</span>
         </div>
