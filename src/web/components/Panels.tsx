@@ -12,6 +12,8 @@ interface PanelProps {
   privacyForced: boolean;
   publicMode?: boolean;
   adminMode?: boolean;
+  /** Authorized/configured Client IDs, independent of recent query activity. */
+  deviceOptions?: string[];
 }
 
 const width = (fraction: number) => ({ '--w': Math.max(0.02, fraction).toFixed(3) }) as CSSProperties;
@@ -158,9 +160,10 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMo
 
 // --- filters (F16) ------------------------------------------------------------
 
-function Filters({ store, snap, privacyForced, adminMode = false }: PanelProps) {
+function Filters({ store, snap, privacyForced, adminMode = false, deviceOptions }: PanelProps) {
   const { view, filters, privacy } = snap;
   const active = filtersActive(filters);
+  const devices = deviceOptions && deviceOptions.length > 0 ? deviceOptions : view.devices;
   return (
     <div className="filters">
       {!privacy && (
@@ -186,9 +189,9 @@ function Filters({ store, snap, privacyForced, adminMode = false }: PanelProps) 
               value={filters.deviceIds}
               aria-label="Client IDs (select multiple)"
               title="Choose one or more Client IDs; leave empty for all"
-              onChange={(e) => store.setFilters({ device: null, deviceIds: Array.from(e.target.selectedOptions, option => option.value) })}
+              onChange={(e) => store.setFilters({ deviceIds: Array.from(e.target.selectedOptions, option => option.value) })}
             >
-              {view.devices.map((d) => (
+              {devices.map((d) => (
                 <option key={d} value={d}>
                   {deviceLabel(store, d, snap, privacyForced)}
                 </option>
@@ -201,7 +204,7 @@ function Filters({ store, snap, privacyForced, adminMode = false }: PanelProps) 
             <select
               value={filters.device ?? ''}
               aria-label="Device"
-              onChange={(e) => store.setFilters({ device: e.target.value || null, deviceIds: [] })}
+              onChange={(e) => store.setFilters({ device: e.target.value || null })}
             >
               <option value="">All devices</option>
               {view.devices.map((d) => (
