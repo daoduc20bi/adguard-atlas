@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { PublicDevices } from './PublicDevices';
+import { PublicAggregateStats } from './PublicAggregateStats';
 import { AggregateTopDevices } from './AggregateTopDevices';
 import { QUERY_CLASSES, type AtlasEvent, type QueryClass } from '../../shared/types';
 import { filtersActive, placeKey, type AtlasStore, type Row, type Snapshot } from '../store';
@@ -77,6 +77,7 @@ function TopList({
 }
 
 export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMode = false }: PanelProps) {
+  if (publicMode) return <PublicAggregateStats windowMinutes={windowMinutes} />;
   const { view, filters } = snap;
   const seen = QUERY_CLASSES.reduce((sum, c) => sum + view.byClass[c], 0);
 
@@ -127,8 +128,6 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMo
         </ul>
       </section>
 
-      {publicMode && <PublicDevices />}
-
       <TopList
         title={`Top countries${view.countries > 0 ? ` · ${view.countries}` : ''}`}
         rows={view.topCountries}
@@ -151,7 +150,7 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMo
           if (!snap.privacy && !row.key.startsWith('~')) store.setFilters({ text: row.key });
         }}
       />
-      {!publicMode && <AggregateTopDevices />}
+      <AggregateTopDevices />
     </aside>
   );
 }
