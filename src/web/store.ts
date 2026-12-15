@@ -181,7 +181,7 @@ export class AtlasStore {
   onLive(listener: (e: AtlasEvent) => void): () => void {
     this.liveListeners.add(listener);
     // If the source snapshot arrived before the map subscribed, replay a bounded tail.
-    for (const event of this.events.slice(-80)) {
+    for (const event of this.events.slice(-FEED_SIZE)) {
       if (this.matches(event)) listener(event);
     }
     return () => this.liveListeners.delete(listener);
@@ -423,7 +423,7 @@ export class AtlasStore {
       blockedShare: seen > 0 ? byClass.blocked / seen : 0,
       perMinute,
       buckets,
-      topCountries: top(countries, 6),
+      topCountries: top(countries, countries.size),
       topDomains: top(domains, 6),
       topDevices: top(devices, 6),
       countries: countries.size,
