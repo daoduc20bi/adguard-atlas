@@ -140,6 +140,29 @@ describe('store', () => {
     return store;
   };
 
+  it('replays only the same bounded tail used by the Live Feed', () => {
+    const store = new AtlasStore(15 * MINUTE);
+    const events = Array.from({ length: FEED_SIZE + 15 }, (_, i) =>
+      make(i + 1, { t: now - 1000 + i }),
+    );
+    store.reset(events, now);
+    const replayed: string[] = [];
+    store.onLive((event) => replayed.push(event.id));
+    expect(replayed).toHaveLength(FEED_SIZE);
+    expect(replayed[0]).toBe(String(16));
+    expect(replayed.at(-1)).toBe(String(FEED_SIZE + 15));
+  });
+
+  it('keeps every country available instead of truncating the list to six', () => {
+    const store = new AtlasStore(15 * MINUTE);
+    const countries = ['US', 'CA', 'GB', 'FR', 'DE', 'JP', 'AU', 'BR'];
+    store.reset(countries.map((cc, i) => make(i + 1, {
+      dest: { lat: 10 + i, lon: 20 + i, country: cc, cc },
+    })), now);
+    expect(store.getSnapshot().view.topCountries.map((row) => row.cc)).toEqual(countries);
+    expect(store.getSnapshot().view.countries).toBe(countries.length);
+  });
+
   it('derives counters, places and the feed from the window (F11, F14, F15)', () => {
     const { view } = fresh().getSnapshot();
     expect(view.total).toBe(6);
