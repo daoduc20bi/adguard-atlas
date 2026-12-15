@@ -79,10 +79,11 @@ describe('Telegram OTP authentication and ACL', () => {
 
   it('revokes active sessions when a Telegram user is disabled', () => {
     const store = createStore();
-    const code = store.createOtp('12345')!;
+    store.addUser('22222', 'user', '12345');
+    const code = store.createOtp('22222')!;
     const session = store.verifyOtp(code)!;
-    store.removeUser('12345', '12345');
+    store.removeUser('22222', '12345');
     expect(store.getSession(session.token)).toBeNull();
-    expect(store.createOtp('12345')).toBeNull();
+    expect(store.createOtp('22222')).toBeNull();
   });
 });
