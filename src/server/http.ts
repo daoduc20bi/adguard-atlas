@@ -103,7 +103,7 @@ function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStor
 /** Non-admin sessions must not receive a count or subset of configured instances. */
 function filterStatus(data: unknown, session: AuthSession): unknown {
   if (session.role === 'admin' || !data || typeof data !== 'object' || !('instances' in data)) return data;
-  return { ...(data as Record<string, unknown>), instances: [] };
+  return { ...data, instances: [] };
 }
 
 export function createAppServer(options: AppServerOptions): AppServer {
