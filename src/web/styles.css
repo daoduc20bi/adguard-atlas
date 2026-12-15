@@ -1591,7 +1591,7 @@ a:hover {
   align-items: center;
   gap: 6px;
   flex: none;
-  margin-left: auto;
+  margin-left: 0;
   padding-left: 8px;
 }
 .account-actions button {
