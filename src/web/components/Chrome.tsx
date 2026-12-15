@@ -118,7 +118,7 @@ export function TopBar({
           AdGuard <b>Atlas</b>
         </span>
       </div>
-      <StatusChip snap={snap} config={config} publicMode={config.mode === 'live' && authRole === null} />
+      {(config.mode === 'demo' || authRole === 'admin') && <StatusChip snap={snap} config={config} publicMode={false} />}
       {config.mode === 'demo' && (
         <p className="demo-pill">
           <strong>Synthetic demo</strong>
