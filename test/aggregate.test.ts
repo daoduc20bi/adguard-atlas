@@ -35,7 +35,7 @@ describe('public aggregate statistics', () => {
     const result = aggregatePublicMapDestinations(events, now);
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ lat: 10.12, lon: 107.12, city: 'Vung Tau', country: 'Vietnam', cc: 'VN', last: now - 4_000 });
-    expect(JSON.stringify(result)).not.toMatch(/secret-id|private\\.example|dnscore1|dnscore2|phone|tablet/);
+    expect(JSON.stringify(result)).not.toMatch(/secret-id|private\.example|dnscore1|dnscore2|phone|tablet/);
   });
 
 });
