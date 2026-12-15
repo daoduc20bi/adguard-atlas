@@ -287,12 +287,19 @@ export class AtlasMap {
     this.selection = selection;
   }
 
+  /** Remove every queued or visible effect before replaying a new filter scope. */
+  clearAnimations(): void {
+    this.scheduler.clear();
+    this.arcs = [];
+    this.rings = [];
+    this.hits.clear();
+    this.pendingHome = { blocked: 0, local: 0, noanswer: 0 };
+    this.lastHomeRing = { blocked: -1e9, local: -1e9, noanswer: -1e9 };
+  }
+
   setPaused(paused: boolean): void {
     this.paused = paused;
-    if (paused) {
-      this.scheduler.clear();
-      this.pendingHome = { blocked: 0, local: 0, noanswer: 0 };
-    }
+    if (paused) this.clearAnimations();
   }
 
   /** A live query. While paused nothing is queued: the animation resumes from "now". */
