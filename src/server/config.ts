@@ -6,6 +6,8 @@ export interface InstanceConfig {
   /** The number in `ADGUARD_<n>_…` */
   index: number;
   name: string;
+  /** Previous display key, used once to migrate existing ACL rows. */
+  legacyName: string;
   /** Base URL without a trailing slash */
   url: string;
   user: string;
@@ -25,6 +27,12 @@ export interface Config {
   ignoreDomains: string[];
   geoipDb: string;
   logLevel: LogLevel;
+  authDbPath: string;
+  authPepper: string;
+  telegramBotToken: string;
+  telegramWebhookSecret: string;
+  adminTelegramIds: string[];
+  trustProxyHeaders: boolean;
 }
 
 export class ConfigError extends Error {}
@@ -113,7 +121,8 @@ function instances(env: Env, readFile: ReadFile): InstanceConfig[] {
     }
     result.push({
       index,
-      name: env[`${prefix}NAME`]?.trim() || url.hostname,
+      name: index === 1 ? 'dnscore1' : index === 2 ? 'dnscore2' : (env[`${prefix}NAME`]?.trim() || url.hostname),
+      legacyName: env[`${prefix}NAME`]?.trim() || url.hostname,
       url: (url.origin + url.pathname).replace(/\/+$/, ''),
       user,
       password,
@@ -158,9 +167,22 @@ export function loadConfig(
     ignoreDomains: list(env, 'IGNORE_DOMAINS').map((d) => d.replace(/^\*?\./, '').replace(/\.$/, '')),
     geoipDb: env.GEOIP_DB?.trim() || DEFAULT_GEOIP_DB,
     logLevel: level,
+    authDbPath: env.AUTH_DB_PATH?.trim() || '/data/atlas-auth.sqlite',
+    authPepper: secret(env, 'AUTH_PEPPER', readFile) || '',
+    telegramBotToken: secret(env, 'TELEGRAM_BOT_TOKEN', readFile) || '',
+    telegramWebhookSecret: secret(env, 'TELEGRAM_WEBHOOK_SECRET', readFile) || '',
+    adminTelegramIds: (env.ADMIN_TELEGRAM_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    trustProxyHeaders: bool(env, 'TRUST_PROXY_HEADERS'),
   };
 
   if (demo) return config;
+
+  if (config.authPepper.length < 32) throw new ConfigError('AUTH_PEPPER is required and must contain at least 32 characters');
+  if (!config.telegramBotToken) throw new ConfigError('TELEGRAM_BOT_TOKEN is required');
+  if (config.telegramWebhookSecret.length < 16) throw new ConfigError('TELEGRAM_WEBHOOK_SECRET is required and must contain at least 16 characters');
+  if (config.adminTelegramIds.length === 0 || config.adminTelegramIds.some((id) => !/^\d{5,20}$/.test(id))) {
+    throw new ConfigError('ADMIN_TELEGRAM_IDS must contain at least one numeric Telegram ID');
+  }
 
   if (lat === undefined || lon === undefined) {
     throw new ConfigError('HOME_LAT and HOME_LON are required (or set DEMO=true to try the demo)');

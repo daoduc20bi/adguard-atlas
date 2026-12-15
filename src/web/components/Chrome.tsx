@@ -23,7 +23,7 @@ export function problems(snap: Snapshot, config: ClientConfig): string[] {
   return out;
 }
 
-function StatusChip({ snap, config }: { snap: Snapshot; config: ClientConfig }) {
+function StatusChip({ snap, config, publicMode }: { snap: Snapshot; config: ClientConfig; publicMode: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -41,6 +41,9 @@ function StatusChip({ snap, config }: { snap: Snapshot; config: ClientConfig }) 
   let text: string;
   if (config.mode === 'demo') {
     text = 'Demo';
+  } else if (publicMode) {
+    tone = 'idle';
+    text = 'Public dashboard';
   } else if (snap.connection === 'lost') {
     tone = 'bad';
     text = 'Reconnecting';
@@ -78,6 +81,7 @@ function StatusChip({ snap, config }: { snap: Snapshot; config: ClientConfig }) 
             ))}
             {instances.length === 0 && <li className="empty">No status yet</li>}
           </ul>
+          {publicMode && <p className="popover-note">Aggregate-only public statistics. DNS query logs are not polled or exposed.</p>}
           {config.mode === 'live' && snap.status && !snap.status.geoip && (
             <p className="popover-note">No GeoIP database: nothing can be located.</p>
           )}
@@ -95,16 +99,26 @@ export function TopBar({
   snap,
   config,
   onKiosk,
-}: ChromeProps & { onKiosk: () => void }) {
+  authRole,
+  onLogin,
+  onAdminConsole,
+  onSignOut,
+}: ChromeProps & {
+  onKiosk: () => void;
+  authRole: 'user' | 'admin' | null;
+  onLogin: () => void;
+  onAdminConsole: () => void;
+  onSignOut: () => void;
+}) {
   return (
     <header className="topbar">
       <div className="brand">
         <Logo />
         <span className="brand-name">
-          AdGuard <b>Atlas</b>
+          <b>DUC DNS</b>
         </span>
       </div>
-      <StatusChip snap={snap} config={config} />
+      {(config.mode === 'demo' || authRole === 'admin') && <StatusChip snap={snap} config={config} publicMode={false} />}
       {config.mode === 'demo' && (
         <p className="demo-pill">
           <strong>Synthetic demo</strong>
@@ -155,6 +169,25 @@ export function TopBar({
           <Icon name="expand" />
         </button>
       </div>
+      {config.mode === 'live' && (
+        <div className="account-actions">
+          <div className="account-actions-desktop">
+            {authRole === 'admin' && <button type="button" onClick={onAdminConsole}>Open Admin Console</button>}
+            {authRole !== null
+              ? <button type="button" onClick={onSignOut}>Sign out</button>
+              : <button type="button" onClick={onLogin}>Login</button>}
+          </div>
+          <details className="account-menu">
+            <summary aria-label="Account menu">Account</summary>
+            <div className="account-menu-items">
+              {authRole === 'admin' && <button type="button" onClick={onAdminConsole}>Open Admin Console</button>}
+              {authRole !== null
+                ? <button type="button" onClick={onSignOut}>Sign out</button>
+                : <button type="button" onClick={onLogin}>Login</button>}
+            </div>
+          </details>
+        </div>
+      )}
     </header>
   );
 }
@@ -227,16 +260,10 @@ export function Footer({ store, snap, config }: ChromeProps) {
       </p>
       <p className="credits">
         {config.mode === 'live' && (
-          <>
-            <a href="https://db-ip.com" target="_blank" rel="noreferrer noopener">
-              IP geolocation by DB-IP
-            </a>
-            <span aria-hidden> · </span>
-          </>
+          <a href="https://db-ip.com" target="_blank" rel="noreferrer noopener">
+            IP geolocation by DB-IP
+          </a>
         )}
-        <a href={REPO_URL} target="_blank" rel="noreferrer noopener">
-          AdGuard Atlas {config.version}
-        </a>
       </p>
     </footer>
   );
@@ -250,7 +277,7 @@ export function KioskCaption({ snap, config }: { snap: Snapshot; config: ClientC
       <div className="kiosk-brand">
         <Logo size={22} />
         <span className="brand-name">
-          AdGuard <b>Atlas</b>
+          <b>DUC DNS</b>
         </span>
         {config.mode === 'demo' && <span className="kiosk-demo">synthetic demo</span>}
       </div>

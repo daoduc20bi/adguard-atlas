@@ -9,6 +9,8 @@ import type { ConnectionState } from './sources/types';
 
 export interface Filters {
   device: string | null;
+  /** Admin multi-select; empty means use the legacy single device or all devices. */
+  deviceIds: string[];
   instance: string | null;
   classes: Record<QueryClass, boolean>;
   text: string;
@@ -93,6 +95,7 @@ export function placeKey(dest: Destination): string {
 export function defaultFilters(): Filters {
   return {
     device: null,
+    deviceIds: [],
     instance: null,
     classes: { allowed: true, blocked: true, local: true, noanswer: true },
     text: '',
@@ -101,7 +104,7 @@ export function defaultFilters(): Filters {
 
 export function filtersActive(f: Filters): number {
   return (
-    (f.device ? 1 : 0) +
+    (f.device || f.deviceIds.length > 0 ? 1 : 0) +
     (f.instance ? 1 : 0) +
     (f.text.trim() ? 1 : 0) +
     QUERY_CLASSES.filter((c) => !f.classes[c]).length
@@ -177,6 +180,10 @@ export class AtlasStore {
   /** Called for every live event that passes the filters, as it arrives. */
   onLive(listener: (e: AtlasEvent) => void): () => void {
     this.liveListeners.add(listener);
+    // If the source snapshot arrived before the map subscribed, replay a bounded tail.
+    for (const event of this.events.slice(-80)) {
+      if (this.matches(event)) listener(event);
+    }
     return () => this.liveListeners.delete(listener);
   }
 
@@ -209,6 +216,12 @@ export class AtlasStore {
     if (sourceNow !== undefined) this.clockOffset = sourceNow - Date.now();
     this.events = events.slice();
     this.prune();
+    // A fresh SSE snapshot does not pass through ingest(); seed the map with a
+    // bounded tail so authorized clients see recent GeoIP flows on connect.
+    for (const event of this.events.slice(-80)) {
+      if (!this.matches(event)) continue;
+      for (const listener of this.liveListeners) listener(event);
+    }
     this.set({ ready: true, view: this.compute(this.snapshot.filters, this.snapshot.selection) });
   }
 
@@ -220,6 +233,8 @@ export class AtlasStore {
         for (const l of this.liveListeners) l(e);
       }
     }
+    // Events from different resolver instances can arrive out of order.
+    this.events.sort((a, b) => a.t - b.t);
     this.dirty = true;
   }
 
@@ -235,6 +250,10 @@ export class AtlasStore {
 
   setFilters(patch: Partial<Filters>): void {
     const filters = { ...this.snapshot.filters, ...patch };
+    // Switching between the Admin multi-select and a single-device drill-down
+    // must never leave a stale selection with higher precedence.
+    if (Object.prototype.hasOwnProperty.call(patch, 'deviceIds')) filters.device = null;
+    else if (Object.prototype.hasOwnProperty.call(patch, 'device')) filters.deviceIds = [];
     this.set({ filters, view: this.compute(filters, this.snapshot.selection) });
   }
 
@@ -288,11 +307,12 @@ export class AtlasStore {
 
   /** Everything except the class filter. */
   private matchesBase(e: AtlasEvent, f: Filters, words: string[]): boolean {
-    if (f.device && e.client !== f.device) return false;
+    const deviceKey = e.clientId || e.client;
+    if (f.deviceIds.length > 0 ? !f.deviceIds.includes(deviceKey) : f.device && deviceKey !== f.device) return false;
     if (f.instance && e.instance !== f.instance) return false;
     if (words.length > 0) {
       const domain = e.domain.toLowerCase();
-      const client = e.client.toLowerCase();
+      const client = `${e.clientId ?? ''} ${e.client}`.toLowerCase();
       for (const w of words) if (!domain.includes(w) && !client.includes(w)) return false;
     }
     return true;
@@ -325,7 +345,9 @@ export class AtlasStore {
     let perMinute = 0;
 
     for (const e of this.events) {
-      allDevices.add(e.client);
+      const deviceKey = e.clientId || e.client;
+      const deviceLabel = e.clientId && e.clientId !== e.client ? `${e.clientId} · ${e.client}` : e.client;
+      allDevices.add(deviceKey);
       allInstances.add(e.instance);
       if (!this.matchesBase(e, filters, words)) continue;
       // Counted before the class filter, so hiding a class does not zero its own counter.
@@ -337,7 +359,7 @@ export class AtlasStore {
       const b = Math.min(BUCKETS - 1, Math.max(0, Math.floor((e.t - start) / bucketMs)));
       buckets[b]![e.cls === 'allowed' ? 0 : e.cls === 'blocked' ? 1 : 2]++;
       bump(domains, e.domain, e.domain, e);
-      bump(devices, e.client, e.client, e);
+      bump(devices, deviceKey, deviceLabel, e);
 
       const dest = e.dest;
       if (!dest) continue;
@@ -362,7 +384,7 @@ export class AtlasStore {
         detailTotal++;
         detailPlace = place;
         bump(detailDomains, e.domain, e.domain, e);
-        bump(detailDevices, e.client, e.client, e);
+        bump(detailDevices, deviceKey, deviceLabel, e);
         bump(detailCities, key, dest.city ?? 'Unknown place', e);
       }
     }

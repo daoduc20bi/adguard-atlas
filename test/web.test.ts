@@ -178,6 +178,21 @@ describe('store', () => {
     expect(store.getSnapshot().view.total).toBe(2);
   });
 
+  it('aggregates analytics across multiple exact Client IDs', () => {
+    const store = fresh();
+    store.reset([
+      make(1, { client: 'phone', clientId: 'phone-id' }),
+      make(2, { client: 'tablet', clientId: 'tablet-id' }),
+      make(3, { client: 'laptop', clientId: 'laptop-id' }),
+    ], now);
+    store.setFilters({ deviceIds: ['phone-id', 'tablet-id'], device: null });
+    expect(store.getSnapshot().view.total).toBe(2);
+    expect(store.getSnapshot().view.feed.map(event => event.clientId).sort()).toEqual(['phone-id', 'tablet-id']);
+    store.setFilters({ device: 'laptop-id' });
+    expect(store.getSnapshot().view.total).toBe(1);
+    expect(store.getSnapshot().filters.deviceIds).toEqual([]);
+  });
+
   it('matches every word of the text against the domain or the device (F16)', () => {
     const store = fresh();
     const ids = () => store.getSnapshot().view.feed.map((e) => e.id).sort();
@@ -225,6 +240,15 @@ describe('store', () => {
     expect(store.getSnapshot().view.detail).toMatchObject({ title: 'Greenland', total: 0 });
     store.select(null);
     expect(store.getSnapshot().view.detail).toBeNull();
+  });
+
+  it('applies a single Client ID selection and clears the Admin multi-select state', () => {
+    const store = fresh();
+    store.setFilters({ deviceIds: ['phone-id', 'laptop-id'] });
+    expect(store.getSnapshot().filters.deviceIds).toEqual(['phone-id', 'laptop-id']);
+    store.setFilters({ device: 'phone-id' });
+    expect(store.getSnapshot().filters.device).toBe('phone-id');
+    expect(store.getSnapshot().filters.deviceIds).toEqual([]);
   });
 
   it('passes live events on only when they match the filters, and keeps collecting', () => {

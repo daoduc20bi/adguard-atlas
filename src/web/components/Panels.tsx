@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { PublicAggregateStats } from './PublicAggregateStats';
+import { AggregateTopDevices } from './AggregateTopDevices';
 import { QUERY_CLASSES, type AtlasEvent, type QueryClass } from '../../shared/types';
 import { filtersActive, placeKey, type AtlasStore, type Row, type Snapshot } from '../store';
 import { CLASS_HINT, CLASS_LABEL, ClassGlyph, Domain, fmt, fmtCompact, fmtShare, fmtTime, Icon, whereOf } from './bits';
@@ -8,6 +10,10 @@ interface PanelProps {
   snap: Snapshot;
   windowMinutes: number;
   privacyForced: boolean;
+  publicMode?: boolean;
+  adminMode?: boolean;
+  /** Authorized/configured Client IDs, independent of recent query activity. */
+  deviceOptions?: string[];
 }
 
 const width = (fraction: number) => ({ '--w': Math.max(0.02, fraction).toFixed(3) }) as CSSProperties;
@@ -73,7 +79,8 @@ function TopList({
   );
 }
 
-export function StatsPanel({ store, snap, windowMinutes, privacyForced }: PanelProps) {
+export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMode = false }: PanelProps) {
+  if (publicMode) return <PublicAggregateStats windowMinutes={windowMinutes} />;
   const { view, filters } = snap;
   const seen = QUERY_CLASSES.reduce((sum, c) => sum + view.byClass[c], 0);
 
@@ -146,22 +153,17 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced }: PanelP
           if (!snap.privacy && !row.key.startsWith('~')) store.setFilters({ text: row.key });
         }}
       />
-      <TopList
-        title="Top devices"
-        rows={view.topDevices}
-        hint="Filter the map to this device"
-        render={(row) => deviceLabel(store, row.label, snap, privacyForced)}
-        onPick={(row) => store.setFilters({ device: filters.device === row.key ? null : row.key })}
-      />
+      <AggregateTopDevices />
     </aside>
   );
 }
 
 // --- filters (F16) ------------------------------------------------------------
 
-function Filters({ store, snap, privacyForced }: PanelProps) {
+function Filters({ store, snap, privacyForced, adminMode = false, deviceOptions }: PanelProps) {
   const { view, filters, privacy } = snap;
   const active = filtersActive(filters);
+  const devices = deviceOptions && deviceOptions.length > 0 ? deviceOptions : view.devices;
   return (
     <div className="filters">
       {!privacy && (
@@ -179,21 +181,26 @@ function Filters({ store, snap, privacyForced }: PanelProps) {
         </label>
       )}
       <div className="filter-row">
-        <label className="field field-select" data-active={filters.device !== null}>
+        <label className="field field-select" data-active={filters.device !== null || filters.deviceIds.length > 0}>
           <select
-            value={filters.device ?? ''}
-            aria-label="Device"
-            onChange={(e) => store.setFilters({ device: e.target.value || null })}
+            value={filters.deviceIds[0] ?? filters.device ?? ''}
+            aria-label="Client ID"
+            title="Filter Live Feed by exact Client ID"
+            onChange={(e) => {
+              const id = e.target.value || null;
+              if (adminMode) store.setFilters({ deviceIds: id ? [id] : [] });
+              else store.setFilters({ device: id });
+            }}
           >
-            <option value="">All devices</option>
-            {view.devices.map((d) => (
+            <option value="">All Client IDs</option>
+            {devices.map((d) => (
               <option key={d} value={d}>
                 {deviceLabel(store, d, snap, privacyForced)}
               </option>
             ))}
           </select>
         </label>
-        {view.instances.length > 1 && (
+        {adminMode && view.instances.length > 1 && (
           <label className="field field-select" data-active={filters.instance !== null}>
             <select
               value={filters.instance ?? ''}
@@ -230,7 +237,7 @@ function FeedRow({ e, store, snap, forced }: { e: AtlasEvent; store: AtlasStore;
           <Domain value={e.domain} privacy={snap.privacy} />
         </span>
         <span className="row-meta">
-          <span className="row-device">{deviceLabel(store, e.client, snap, forced)}</span>
+          <span className="row-device">{deviceLabel(store, e.clientId || e.client, snap, forced)}{!snap.privacy && e.clientId && e.clientId !== e.client ? ` · ${e.client}` : ''}</span>
           <span className="row-where">{whereOf(e)}</span>
         </span>
       </span>

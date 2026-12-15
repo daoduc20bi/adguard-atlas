@@ -9,6 +9,7 @@ export function createSseSource(url = 'api/events'): EventSourceAdapter {
       handlers.onConnection('connecting');
       stream.addEventListener('open', () => handlers.onConnection('open'));
       stream.addEventListener('error', () => handlers.onConnection('lost'));
+      stream.addEventListener('auth-expired', () => { stream.close(); window.location.reload(); });
       stream.addEventListener('snapshot', (e) => {
         const msg = JSON.parse((e as MessageEvent<string>).data) as SnapshotMessage;
         handlers.onSnapshot(msg.events, msg.status, msg.now);

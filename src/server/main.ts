@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { APP_VERSION, type ClientConfig, type ServerStatus } from '../shared/types';
 import { AdGuardClient, Poller } from './adguard';
+import { aggregatePublicMapDestinations, aggregatePublicStats } from './aggregate';
 import { ConfigError, loadConfig, type Config } from './config';
 import { MmdbLocator } from './geoip';
 import { createAppServer } from './http';
@@ -8,6 +9,8 @@ import { log, setLogLevel } from './log';
 import { Pipeline } from './pipeline';
 import { Masker } from './privacy';
 import { EventWindow } from './window';
+import { AuthStore } from './auth';
+import { TelegramBot } from './telegram';
 
 async function main(): Promise<void> {
   let config: Config;
@@ -61,7 +64,12 @@ async function main(): Promise<void> {
     ignoreDomains: config.ignoreDomains,
   });
 
+  const auth = new AuthStore(config.authDbPath, config.authPepper, config.adminTelegramIds);
+  for (const instance of config.instances) auth.renameInstance(instance.legacyName, instance.name);
+  const telegram = new TelegramBot({ token: config.telegramBotToken, webhookSecret: config.telegramWebhookSecret, auth });
   const pollers: Poller[] = [];
+  const aghClients = config.instances.map((instance) => new AdGuardClient(instance));
+  const publicIds = ['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'];
   const status = (): ServerStatus => ({
     instances: pollers.map((p) => p.currentStatus),
     geoip: geo !== undefined,
@@ -71,28 +79,47 @@ async function main(): Promise<void> {
     staticDir,
     clientConfig,
     stream: { snapshot: () => ({ now: Date.now(), events: window.snapshot(), status: status() }) },
+    auth,
+    telegram,
+    trustProxyHeaders: config.trustProxyHeaders,
+    publicAggregateStats: () => aggregatePublicStats(window.snapshot(), config.windowMinutes),
+    publicMapDestinations: () => aggregatePublicMapDestinations(window.snapshot()),
+    aggregateTopDevices: async () => {
+      const perInstance = await Promise.all(aghClients.map((client) => client.fetchAllTopDeviceCounts()));
+      return perInstance.flatMap((counts, index) => Object.entries(counts).map(([id, count]) => ({
+        instance: config.instances[index]!.name, id, count,
+      })));
+    },
+    adminClientCatalog: async () => {
+      const perInstance = await Promise.allSettled(aghClients.map((client) => client.fetchClientCatalog()));
+      return perInstance.flatMap((result, index) => result.status === 'fulfilled'
+        ? result.value.map((client) => ({ instance: config.instances[index]!.name, ...client }))
+        : []);
+    },
+    publicTopDevices: async () => {
+      const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds)));
+      return Object.fromEntries(publicIds.map((id) => [id, perInstance.reduce((sum, counts) => sum + (counts[id] ?? 0), 0)]));
+    },
     health: () => ({
       status: 'ok',
       mode: 'live',
       version: APP_VERSION,
       uptimeSeconds: uptime(startedAt),
       geoip: geo !== undefined,
-      instances: pollers.map((p) => ({ name: p.currentStatus.name, state: p.currentStatus.state })),
+      instances: status().instances,
     }),
   });
 
-  for (const instance of config.instances) {
-    const poller = new Poller(new AdGuardClient(instance), {
+  for (const [index, instance] of config.instances.entries()) {
+    const poller = new Poller(aghClients[index]!, {
       name: instance.name,
       intervalMs: config.pollIntervalMs,
+      initialWindowMs: config.windowMinutes * 60_000,
       onEntries: (entries) => {
         const events = pipeline.process(instance.name, entries);
         if (events.length === 0) return;
         window.push(events);
         app.broadcast('events', events);
-        if (config.logLevel === 'debug') {
-          for (const e of events) log.debug(`${e.instance} ${e.client} ${e.domain} ${e.cls}`);
-        }
       },
       onStatus: (s) => {
         if (s.state === 'error') log.warn(`instance "${s.name}": ${s.message}`);
@@ -103,10 +130,15 @@ async function main(): Promise<void> {
     pollers.push(poller);
   }
 
-  listen(app, config.port, `polling ${pollers.length} AdGuard Home instance(s) every ${config.pollIntervalMs} ms`, () => {
+  // Public aggregate counters require server-side aggregation even when no authenticated
+  // Live Feed viewer is connected. Raw query events remain server-side unless ACL-filtered.
+  for (const poller of pollers) poller.start();
+
+  listen(app, config.port, `OTP-protected Atlas; aggregate query-log polling active`, () => {
     for (const p of pollers) p.stop();
+    window.clear();
+    auth.close();
   });
-  for (const p of pollers) p.start();
 }
 
 function uptime(startedAt: number): number {
