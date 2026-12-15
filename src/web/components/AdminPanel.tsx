@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 type User = { telegramId: string; role: 'admin' | 'user'; active: boolean };
 type Grant = { viewerId: string; subjectId: string };
 type Mapping = { subjectId: string; instance: string; clientId: string };
+type CatalogClient = { instance: string; name: string; id: string };
 type Audit = { actorId: string | null; action: string; target: string | null; createdAt: number };
 type Overview = { users: { total: number; active: number; disabled: number; admins: number }; aclGrants: number; clientMappings: number; liveFeedEnabled: boolean; core: { status?: string; version?: string; uptimeSeconds?: number; geoip?: boolean; instances?: Array<{ name: string; state: string; message?: string }> } };
 
@@ -21,6 +22,7 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
   const [audit, setAudit] = useState<Audit[]>([]);
   const [feedEnabled, setFeedEnabled] = useState(true);
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [catalog, setCatalog] = useState<CatalogClient[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [telegramId, setTelegramId] = useState('');
@@ -32,12 +34,13 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
   const [clientId, setClientId] = useState('');
 
   const refresh = useCallback(async () => {
-    const [u, a, m, l, f, o] = await Promise.all([
+    const [u, a, m, l, f, o, c] = await Promise.all([
       api<User[]>('/api/admin/users'), api<Grant[]>('/api/admin/acl'),
       api<Mapping[]>('/api/admin/clients'), api<Audit[]>('/api/admin/audit'),
       api<{ enabled: boolean }>('/api/admin/live-feed'), api<Overview>('/api/admin/overview'),
+      api<{ clients: CatalogClient[] }>('/api/admin/available-clients').catch(() => ({ clients: [] })),
     ]);
-    setUsers(u); setGrants(a); setMappings(m); setAudit(l); setFeedEnabled(f.enabled); setOverview(o);
+    setUsers(u); setGrants(a); setMappings(m); setAudit(l); setFeedEnabled(f.enabled); setOverview(o); setCatalog(c.clients);
   }, []);
 
   useEffect(() => {
@@ -102,8 +105,15 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
       <form className="admin-form" onSubmit={setMapping}>
         <h3>Map Client ID</h3>
         <input value={mapSubject} onChange={e => setMapSubject(e.target.value)} placeholder="Owner Telegram ID" required />
-        <input value={instance} onChange={e => setInstance(e.target.value)} placeholder="AGH instance name" required />
-        <input value={clientId} onChange={e => setClientId(e.target.value)} placeholder="AdGuard Client ID / address" required />
+        <select value={instance} onChange={e => { setInstance(e.target.value); setClientId(''); }} required>
+          <option value="">Choose resolver</option>
+          {[...new Set(catalog.map(c => c.instance))].map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <select value={clientId} onChange={e => setClientId(e.target.value)} required disabled={!instance}>
+          <option value="">Choose exact Client ID / address</option>
+          {catalog.filter(c => c.instance === instance).map(c => <option key={c.id} value={c.id}>{c.id}{c.name ? ' · ' + c.name : ''}</option>)}
+        </select>
+        {catalog.length === 0 && <small>Resolver client catalog unavailable. Check AdGuard connectivity before assigning a mapping.</small>}
         <button disabled={busy}>Add mapping</button>
       </form>
     </div>
