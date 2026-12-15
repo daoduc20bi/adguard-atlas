@@ -11,7 +11,8 @@ interface Props {
   selection: Selection;
   paused: boolean;
   theme: Theme;
-  labels: number;\n  publicMode?: boolean;
+  labels: number;
+  publicMode?: boolean;
 }
 
 /** The thin React shell around the canvas map: it only forwards state. */
