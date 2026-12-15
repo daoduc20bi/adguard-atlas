@@ -193,7 +193,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
           publicStatsCache = { at: Date.now(), counts };
         }
         const devices = publicIds.map((id) => ({ id, count: Math.max(0, Math.floor(Number(publicStatsCache?.counts[id]) || 0)) }));
-        send(res, 200, JSON.stringify({ source: 'AdGuard Home aggregate statistics', devices }), 'application/json; charset=utf-8');
+        send(res, 200, JSON.stringify({ devices }), 'application/json; charset=utf-8');
       } catch {
         publicStatsErrorUntil = Date.now() + 15_000;
         send(res, 503, 'Aggregate statistics unavailable');
