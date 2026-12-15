@@ -36,9 +36,10 @@ interface Props {
   store: AtlasStore;
   config: ClientConfig;
   initialUrl: UrlOptions;
+  startSource: () => void;
 }
 
-export function App({ store, config, initialUrl }: Props) {
+export function App({ store, config, initialUrl, startSource }: Props) {
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const wide = useMedia(WIDE);
   const [kiosk, setKiosk] = useState(initialUrl.kiosk);
@@ -48,6 +49,8 @@ export function App({ store, config, initialUrl }: Props) {
   const [otp, setOtp] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const bare = kiosk && initialUrl.bare;
 
   useEffect(() => {
@@ -58,6 +61,10 @@ export function App({ store, config, initialUrl }: Props) {
       .catch(() => { if (active) setAuthState('required'); });
     return () => { active = false; };
   }, [config.mode]);
+
+  useEffect(() => {
+    if (config.mode === 'demo' || authState === 'ready') startSource();
+  }, [config.mode, authState, startSource]);
 
   const submitOtp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setAuthBusy(true); setAuthError('');
@@ -133,19 +140,23 @@ export function App({ store, config, initialUrl }: Props) {
   const panel = { store, snap, windowMinutes: config.windowMinutes, privacyForced: config.privacyForced };
   const issues = problems(snap, config);
 
-  if (config.mode === 'live' && authState !== 'ready') {
-    return <main className="auth-screen"><PublicDevices /><form className="auth-card" onSubmit={submitOtp}>
-      <p className="auth-eyebrow">ADGUARD ATLAS · PRIVATE ACCESS</p>
-      <h1>{authState === 'checking' ? 'Checking session' : 'Telegram OTP sign-in'}</h1>
-      {authState === 'checking' ? <p>Đang kiểm tra phiên đăng nhập…</p> : <>
-        <p>Gửi lệnh <code>/otp</code> cho Telegram Bot đã đăng ký. Nhập mã 8 chữ số bot gửi cho bạn.</p>
-        <label htmlFor="atlas-otp">One-time password</label>
-        <input id="atlas-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={otp} onChange={(e) => setOtp(e.target.value)} required />
-        {authError && <p className="auth-error" role="alert">{authError}</p>}
-        <button type="submit" disabled={authBusy || otp.length !== 8}>{authBusy ? 'Verifying…' : 'Sign in'}</button>
-        <small>OTP có hiệu lực 15 phút, dùng một lần. Phiên đăng nhập cũng hết hạn sau 15 phút.</small>
-      </>}
-    </form></main>;
+  const isPublic = config.mode === 'live' && authState !== 'ready';
+  if (isPublic && showLogin) {
+    return <main className="auth-screen">
+      <button className="auth-back" type="button" onClick={() => setShowLogin(false)}>← Back to Public Dashboard</button>
+      <form className="auth-card" onSubmit={submitOtp}>
+        <p className="auth-eyebrow">ADGUARD ATLAS · PRIVATE ACCESS</p>
+        <h1>{authState === 'checking' ? 'Checking session' : 'Telegram OTP sign-in'}</h1>
+        {authState === 'checking' ? <p>Đang kiểm tra phiên đăng nhập…</p> : <>
+          <p>Gửi lệnh <code>/otp</code> cho Telegram Bot đã đăng ký. Nhập mã 8 chữ số bot gửi cho bạn.</p>
+          <label htmlFor="atlas-otp">One-time password</label>
+          <input id="atlas-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={otp} onChange={(e) => setOtp(e.target.value)} required />
+          {authError && <p className="auth-error" role="alert">{authError}</p>}
+          <button type="submit" disabled={authBusy || otp.length !== 8}>{authBusy ? 'Verifying…' : 'Sign in'}</button>
+          <small>OTP có hiệu lực 15 phút, dùng một lần. Phiên đăng nhập cũng hết hạn sau 15 phút.</small>
+        </>}
+      </form>
+    </main>;
   }
 
   return (
@@ -171,10 +182,12 @@ export function App({ store, config, initialUrl }: Props) {
         </>
       ) : (
         <>
-          <TopBar store={store} snap={snap} config={config} onKiosk={() => toggleKiosk(true)} />
-          {config.mode === 'live' && <div className="public-devices-authenticated"><PublicDevices /></div>}
-          {config.mode === 'live' && <button className="auth-logout" type="button" onClick={async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); window.location.reload(); }}>Sign out</button>}
-          <nav className="tabs" aria-label="Panels">
+          <TopBar store={store} snap={snap} config={config} onKiosk={() => toggleKiosk(true)}
+            authRole={isPublic ? null : authRole}
+            onLogin={() => setShowLogin(true)}
+            onAdminConsole={() => setAdminOpen((v) => !v)}
+            onSignOut={async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); window.location.reload(); }} />
+          <nav className="tabs" aria-label="Panels" hidden={isPublic}>
             <button type="button" aria-pressed={tab === 'feed'} onClick={() => setTab('feed')}>
               Feed
             </button>
@@ -182,9 +195,9 @@ export function App({ store, config, initialUrl }: Props) {
               Counters
             </button>
           </nav>
-          {authRole === 'admin' && <AdminPanel />}
-          <StatsPanel {...panel} />
-          <SidePanel {...panel} />
+          {authRole === 'admin' && <AdminPanel open={adminOpen} onClose={() => setAdminOpen(false)} />}
+          <StatsPanel {...panel} publicMode={isPublic} />
+          {!isPublic && <SidePanel {...panel} />
           <Footer store={store} snap={snap} config={config} />
         </>
       )}
