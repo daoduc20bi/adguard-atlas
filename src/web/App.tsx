@@ -4,7 +4,6 @@ import { Footer, KioskCaption, Notices, problems, TopBar } from './components/Ch
 import { Icon } from './components/bits';
 import { SidePanel, StatsPanel } from './components/Panels';
 import { AdminPanel } from './components/AdminPanel';
-import { PublicDevices } from './components/PublicDevices';
 import { remember, type UrlOptions } from './config';
 import type { Padding } from './map/AtlasMap';
 import { MapView } from './MapView';
