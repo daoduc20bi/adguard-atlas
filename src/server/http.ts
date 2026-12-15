@@ -62,6 +62,7 @@ export interface AppServerOptions {
   publicAggregateStats?: () => PublicAggregateStats;
   publicMapDestinations?: () => PublicMapDestination[];
   aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>;
+  adminClientCatalog?: () => Promise<Array<{ instance: string; name: string; id: string }>>;
   onAuthorizedStreamsChanged?: (count: number) => void;
   maxStreamClients?: number;
   trustProxyHeaders?: boolean;
@@ -271,6 +272,11 @@ export function createAppServer(options: AppServerOptions): AppServer {
       const auth = sessionFor(req);
       if (!auth || auth.session.role !== 'admin') { send(res, 403, 'Admin OTP session required'); return; }
       try {
+        if (path === '/api/admin/available-clients' && req.method === 'GET') {
+          if (!options.adminClientCatalog) { send(res, 503, 'Client catalog unavailable'); return; }
+          const clients = await options.adminClientCatalog();
+          send(res, 200, JSON.stringify({ clients }), 'application/json; charset=utf-8'); return;
+        }
         if (path === '/api/admin/overview' && req.method === 'GET') {
           const users = options.auth.listUsers();
           const acl = options.auth.listAcl();
