@@ -253,6 +253,17 @@ export function createAppServer(options: AppServerOptions): AppServer {
       } catch { send(res, 400, 'Bad request'); }
       return;
     }
+    if (path === '/api/auth/client-ids' && req.method === 'GET' && options.auth) {
+      const auth = sessionFor(req);
+      if (!auth) { send(res, 401, 'Unauthorized'); return; }
+      try {
+        const ids = auth.session.role === 'admin'
+          ? (options.adminClientCatalog ? (await options.adminClientCatalog()).map((client) => client.id) : [])
+          : options.auth.allowedClients(auth.session).map((grant) => grant.clientId);
+        send(res, 200, JSON.stringify({ clients: [...new Set(ids.filter((id) => typeof id === 'string' && id.length > 0))].sort() }), 'application/json; charset=utf-8');
+      } catch { send(res, 503, 'Client ID catalog unavailable'); }
+      return;
+    }
     if (path === '/api/auth/me' && req.method === 'GET' && options.auth) {
       const auth = sessionFor(req);
       if (!auth) { send(res, 401, 'Unauthorized'); return; }
