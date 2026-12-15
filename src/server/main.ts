@@ -90,6 +90,12 @@ async function main(): Promise<void> {
         instance: config.instances[index]!.name, id, count,
       })));
     },
+    adminClientCatalog: async () => {
+      const perInstance = await Promise.all(aghClients.map((client) => client.fetchClientCatalog()));
+      return perInstance.flatMap((clients, index) => clients.map((client) => ({
+        instance: config.instances[index]!.name, ...client,
+      })));
+    },
     publicTopDevices: async () => {
       const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds)));
       return Object.fromEntries(publicIds.map((id) => [id, perInstance.reduce((sum, counts) => sum + (counts[id] ?? 0), 0)]));
