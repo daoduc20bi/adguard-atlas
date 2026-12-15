@@ -59,7 +59,8 @@ export interface AppServerOptions {
   auth?: AuthStore;
   telegram?: TelegramBot;
   publicTopDevices?: () => Promise<Record<string, number>>;
-  publicAggregateStats?: () => PublicAggregateStats;\n  publicMapDestinations?: () => PublicMapDestination[];
+  publicAggregateStats?: () => PublicAggregateStats;
+  publicMapDestinations?: () => PublicMapDestination[];
   aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>;
   onAuthorizedStreamsChanged?: (count: number) => void;
   maxStreamClients?: number;
