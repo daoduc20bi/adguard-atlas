@@ -177,6 +177,10 @@ export class AtlasStore {
   /** Called for every live event that passes the filters, as it arrives. */
   onLive(listener: (e: AtlasEvent) => void): () => void {
     this.liveListeners.add(listener);
+    // If the source snapshot arrived before the map subscribed, replay a bounded tail.
+    for (const event of this.events.slice(-80)) {
+      if (this.matches(event)) listener(event);
+    }
     return () => this.liveListeners.delete(listener);
   }
 
