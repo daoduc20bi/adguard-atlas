@@ -178,6 +178,18 @@ describe('store', () => {
     expect(store.getSnapshot().view.total).toBe(2);
   });
 
+  it('aggregates analytics across multiple exact Client IDs', () => {
+    const store = fresh();
+    store.reset([
+      make(1, { client: 'phone', clientId: 'phone-id' }),
+      make(2, { client: 'tablet', clientId: 'tablet-id' }),
+      make(3, { client: 'laptop', clientId: 'laptop-id' }),
+    ], now);
+    store.setFilters({ deviceIds: ['phone-id', 'tablet-id'], device: null });
+    expect(store.getSnapshot().view.total).toBe(2);
+    expect(store.getSnapshot().view.feed.map(event => event.clientId).sort()).toEqual(['phone-id', 'tablet-id']);
+  });
+
   it('matches every word of the text against the domain or the device (F16)', () => {
     const store = fresh();
     const ids = () => store.getSnapshot().view.feed.map((e) => e.id).sort();
