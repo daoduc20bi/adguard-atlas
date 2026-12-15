@@ -23,7 +23,7 @@ export function problems(snap: Snapshot, config: ClientConfig): string[] {
   return out;
 }
 
-function StatusChip({ snap, config }: { snap: Snapshot; config: ClientConfig }) {
+function StatusChip({ snap, config, publicMode }: { snap: Snapshot; config: ClientConfig; publicMode: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -41,6 +41,9 @@ function StatusChip({ snap, config }: { snap: Snapshot; config: ClientConfig }) 
   let text: string;
   if (config.mode === 'demo') {
     text = 'Demo';
+  } else if (publicMode) {
+    tone = 'idle';
+    text = 'Public dashboard';
   } else if (snap.connection === 'lost') {
     tone = 'bad';
     text = 'Reconnecting';
@@ -78,6 +81,7 @@ function StatusChip({ snap, config }: { snap: Snapshot; config: ClientConfig }) 
             ))}
             {instances.length === 0 && <li className="empty">No status yet</li>}
           </ul>
+          {publicMode && <p className="popover-note">Aggregate-only public statistics. DNS query logs are not polled or exposed.</p>}
           {config.mode === 'live' && snap.status && !snap.status.geoip && (
             <p className="popover-note">No GeoIP database: nothing can be located.</p>
           )}
@@ -114,7 +118,7 @@ export function TopBar({
           AdGuard <b>Atlas</b>
         </span>
       </div>
-      <StatusChip snap={snap} config={config} />
+      <StatusChip snap={snap} config={config} publicMode={config.mode === 'live' && authRole === null} />
       {config.mode === 'demo' && (
         <p className="demo-pill">
           <strong>Synthetic demo</strong>
