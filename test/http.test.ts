@@ -43,7 +43,7 @@ async function start(options: { demo?: boolean; maxStreamClients?: number; role?
     clientConfig: options.demo ? { ...clientConfig, mode: 'demo' } : clientConfig,
     stream: options.demo ? undefined : { snapshot },
     publicTopDevices: options.publicTopDevices,
-    health: () => ({ status: 'ok' }),
+    health: () => ({ status: 'ok', instances: [{ name: 'dnscore1' }, { name: 'dnscore2' }] }),
     maxStreamClients: options.maxStreamClients,
     auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [] } as unknown as AuthStore,
   });
@@ -143,6 +143,16 @@ describe('http server', () => {
         { id: 'pdns-yt', count: 4 }, { id: 'pdns-child', count: 5 },
       ],
     });
+  });
+
+  it('does not expose instance inventory to regular users through SSE status', async () => {
+    const base = await start({ role: 'user' });
+    const frames = await readStream(base + '/api/events', 2, () => {
+      app!.broadcast('status', { instances: [{ name: 'dnscore1', state: 'ok' }, { name: 'dnscore2', state: 'ok' }], geoip: true });
+    });
+    const statusFrame = frames.find((frame) => frame.includes('event: status'))!;
+    const payload = JSON.parse(statusFrame.split('data: ')[1]!);
+    expect(payload.instances).toEqual([]);
   });
 
   it('requires OTP authentication before opening the event stream', async () => {
