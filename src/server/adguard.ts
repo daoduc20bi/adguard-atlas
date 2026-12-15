@@ -314,6 +314,7 @@ export class Poller {
       const initialWindowMs = Math.max(0, this.options.initialWindowMs ?? 0);
       const cutoff = BigInt(Math.max(0, Date.now() - initialWindowMs)) * 1_000_000n;
       const initial: RawEntry[] = [];
+      const seenEntries: RawEntry[] = [];
       let newest = 0n;
       let olderThan: string | undefined;
       for (let page = 0; page < (initialWindowMs > 0 ? maxPages : 1); page++) {
@@ -323,7 +324,7 @@ export class Poller {
           const ns = parseTimeNs(e.time);
           if (ns === null) continue;
           if (ns > newest) newest = ns;
-          this.remember(entryKey(e));
+          seenEntries.push(e);
           if (initialWindowMs <= 0) continue;
           if (ns < cutoff) { reachedCutoff = true; continue; }
           initial.push(e);
@@ -333,6 +334,8 @@ export class Poller {
         if (reachedCutoff || res.data.length < pageLimit || !olderThan) break;
       }
       initial.reverse();
+      seenEntries.reverse();
+      for (const e of seenEntries) this.remember(entryKey(e));
       this.watermark = newest;
       return initial;
     }
