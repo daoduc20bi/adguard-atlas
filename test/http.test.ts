@@ -37,7 +37,7 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>>; publicAggregateStats?: () => PublicAggregateStats; aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>; allowed?: Array<{ subjectId: string; instance: string; clientId: string }> } = {}): Promise<string> {
+async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>>; publicAggregateStats?: () => PublicAggregateStats; aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>; adminClientCatalog?: () => Promise<Array<{ instance: string; name: string; id: string }>>; allowed?: Array<{ subjectId: string; instance: string; clientId: string }> } = {}): Promise<string> {
   const snapshot = (): SnapshotMessage => ({ now: 123, events: options.events ?? [sample], status: { instances: [], geoip: true } });
   app = createAppServer({
     staticDir: dir,
@@ -46,9 +46,10 @@ async function start(options: { demo?: boolean; maxStreamClients?: number; role?
     publicTopDevices: options.publicTopDevices,
     publicAggregateStats: options.publicAggregateStats,
     aggregateTopDevices: options.aggregateTopDevices,
+    adminClientCatalog: options.adminClientCatalog,
     health: () => ({ status: 'ok', instances: [{ name: 'dnscore1' }, { name: 'dnscore2' }] }),
     maxStreamClients: options.maxStreamClients,
-    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [] } as unknown as AuthStore,
+    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [], listUsers: () => [{ telegramId: '12345', role: 'admin', active: true }], listAcl: () => [], listMappings: () => [], setUserRole: () => {} } as unknown as AuthStore,
   });
   await new Promise<void>((resolve) => app!.server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -196,6 +197,25 @@ describe('http server', () => {
     const statusFrame = frames.find((frame) => frame.includes('event: status'))!;
     const payload = JSON.parse(statusFrame.split('data: ')[1]!);
     expect(payload.instances).toEqual([]);
+  });
+
+  it('exposes system overview and resolver client catalog to Admin only', async () => {
+    const base = await start({
+      adminClientCatalog: async () => [{ instance: 'dnscore1', name: 'Phone', id: 'phone-id' }],
+    });
+    const overview = await fetch(base + '/api/admin/overview', { headers: { Cookie: 'atlas_session=test' } });
+    expect(overview.status).toBe(200);
+    const summary = await overview.json() as { users: { active: number }; actorTelegramId: string; core: { instances?: unknown[] } };
+    expect(summary.users.active).toBe(1);
+    expect(summary.actorTelegramId).toBe('12345');
+    expect(summary.core.instances).toHaveLength(2);
+
+    const catalog = await fetch(base + '/api/admin/available-clients', { headers: { Cookie: 'atlas_session=test' } });
+    expect(await catalog.json()).toEqual({ clients: [{ instance: 'dnscore1', name: 'Phone', id: 'phone-id' }] });
+
+    const userBase = await start({ role: 'user' });
+    expect((await fetch(userBase + '/api/admin/overview', { headers: { Cookie: 'atlas_session=test' } })).status).toBe(403);
+    expect((await fetch(userBase + '/api/admin/available-clients', { headers: { Cookie: 'atlas_session=test' } })).status).toBe(403);
   });
 
   it('requires OTP authentication before opening the event stream', async () => {
