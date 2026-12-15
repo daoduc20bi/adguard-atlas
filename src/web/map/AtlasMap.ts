@@ -299,7 +299,10 @@ export class AtlasMap {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    if (paused) this.clearAnimations();
+    if (paused) {
+      this.scheduler.clear();
+      this.pendingHome = { blocked: 0, local: 0, noanswer: 0 };
+    }
   }
 
   /** A live query. While paused nothing is queued: the animation resumes from "now". */
