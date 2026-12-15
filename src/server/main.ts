@@ -91,10 +91,10 @@ async function main(): Promise<void> {
       })));
     },
     adminClientCatalog: async () => {
-      const perInstance = await Promise.all(aghClients.map((client) => client.fetchClientCatalog()));
-      return perInstance.flatMap((clients, index) => clients.map((client) => ({
-        instance: config.instances[index]!.name, ...client,
-      })));
+      const perInstance = await Promise.allSettled(aghClients.map((client) => client.fetchClientCatalog()));
+      return perInstance.flatMap((result, index) => result.status === 'fulfilled'
+        ? result.value.map((client) => ({ instance: config.instances[index]!.name, ...client }))
+        : []);
     },
     publicTopDevices: async () => {
       const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds)));
