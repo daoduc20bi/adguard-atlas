@@ -59,7 +59,8 @@ describe('Telegram OTP authentication and ACL', () => {
   it('prevents self-disable and protects the last active administrator', () => {
     const store = createStore();
     expect(() => store.removeUser('12345', '12345')).toThrow('You cannot disable your own account');
-    expect(() => store.setUserRole('12345', 'user', '12345')).toThrow('Cannot demote the last active administrator');
+    expect(() => store.setUserRole('12345', 'user', '12345')).toThrow('You cannot demote your own administrator account');
+    expect(() => store.setUserRole('12345', 'user', '99999')).toThrow('Cannot demote the last active administrator');
     expect(() => store.addUser('12345', 'user', '99999')).toThrow('Cannot demote the last active administrator');
     expect(() => store.removeUser('12345', '99999')).toThrow('Cannot disable the last active administrator');
     store.addUser('22222', 'admin', '12345');
