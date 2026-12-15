@@ -159,7 +159,7 @@ export function App({ store, config, initialUrl, startSource }: Props) {
   }
 
   return (
-    <div className="app" data-kiosk={kiosk} data-tab={tab} data-mode={config.mode}>
+    <div className="app" data-kiosk={kiosk} data-tab={isPublic ? 'stats' : tab} data-mode={config.mode}>
       <MapView
         store={store}
         config={config}
