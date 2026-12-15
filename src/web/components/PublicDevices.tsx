@@ -29,6 +29,6 @@ export function PublicDevices() {
         <span className="bar-label mono">{device.id}</span><span className="bar-count">{available ? new Intl.NumberFormat().format(device.count) : '—'}</span>
       </div>
     </li>)}</ol>
-    <small>{available ? 'Counts from AdGuard Home aggregate statistics. No query domains or Query Log entries are exposed.' : 'Aggregate statistics are temporarily unavailable. Only these four Client IDs are public.'}</small>
+    <small>{available ? 'Aggregate device counts. No query log entries are exposed.' : 'Aggregate statistics are temporarily unavailable. Only these four Client IDs are public.'}</small>
   </section>;
 }
