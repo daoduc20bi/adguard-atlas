@@ -271,6 +271,20 @@ export function createAppServer(options: AppServerOptions): AppServer {
       const auth = sessionFor(req);
       if (!auth || auth.session.role !== 'admin') { send(res, 403, 'Admin OTP session required'); return; }
       try {
+        if (path === '/api/admin/overview' && req.method === 'GET') {
+          const users = options.auth.listUsers();
+          const acl = options.auth.listAcl();
+          const mappings = options.auth.listMappings();
+          const overview = {
+            users: { total: users.length, active: users.filter((u) => u.active).length, disabled: users.filter((u) => !u.active).length,
+              admins: users.filter((u) => u.active && u.role === 'admin').length },
+            aclGrants: acl.length,
+            clientMappings: mappings.length,
+            liveFeedEnabled,
+            core: options.health(),
+          };
+          send(res, 200, JSON.stringify(overview), 'application/json; charset=utf-8'); return;
+        }
         if (path === '/api/admin/live-feed' && req.method === 'GET') {
           send(res, 200, JSON.stringify({ enabled: liveFeedEnabled }), 'application/json; charset=utf-8'); return;
         }
@@ -291,6 +305,12 @@ export function createAppServer(options: AppServerOptions): AppServer {
           if (typeof body.telegramId !== 'string' || !['admin', 'user'].includes(body.role ?? 'user')) { send(res, 400, 'Invalid user'); return; }
           options.auth.addUser(body.telegramId, body.role ?? 'user', auth.session.telegramId);
           send(res, 201, '{"ok":true}', 'application/json; charset=utf-8'); return;
+        }
+        if (path === '/api/admin/users/role' && req.method === 'POST') {
+          const body = JSON.parse(await readBody(req)) as { telegramId?: string; role?: 'admin' | 'user' };
+          if (typeof body.telegramId !== 'string' || !['admin', 'user'].includes(body.role ?? '')) { send(res, 400, 'Invalid user role'); return; }
+          options.auth.setUserRole(body.telegramId, body.role!, auth.session.telegramId);
+          send(res, 200, '{"ok":true}', 'application/json; charset=utf-8'); return;
         }
         if (path === '/api/admin/users/disable' && req.method === 'POST') {
           const body = JSON.parse(await readBody(req)) as { telegramId?: string };
