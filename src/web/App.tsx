@@ -144,7 +144,7 @@ export function App({ store, config, initialUrl, startSource }: Props) {
     return <main className="auth-screen">
       <button className="auth-back" type="button" onClick={() => setShowLogin(false)}>← Back to Public Dashboard</button>
       <form className="auth-card" onSubmit={submitOtp}>
-        <p className="auth-eyebrow">ADGUARD ATLAS · PRIVATE ACCESS</p>
+        <p className="auth-eyebrow">DUC DNS · PRIVATE ACCESS</p>
         <h1>{authState === 'checking' ? 'Checking session' : 'Telegram OTP sign-in'}</h1>
         {authState === 'checking' ? <p>Đang kiểm tra phiên đăng nhập…</p> : <>
           <p>Gửi lệnh <code>/otp</code> cho Telegram Bot đã đăng ký. Nhập mã 8 chữ số bot gửi cho bạn.</p>
