@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 import type { ClientConfig, SnapshotMessage, AtlasEvent } from '../shared/types';
 import type { AuthStore, AuthSession } from './auth';
 import type { TelegramBot } from './telegram';
-import type { PublicAggregateStats } from './aggregate';
+import type { PublicAggregateStats, PublicMapDestination } from './aggregate';
 
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:",
@@ -59,7 +59,7 @@ export interface AppServerOptions {
   auth?: AuthStore;
   telegram?: TelegramBot;
   publicTopDevices?: () => Promise<Record<string, number>>;
-  publicAggregateStats?: () => PublicAggregateStats;
+  publicAggregateStats?: () => PublicAggregateStats;\n  publicMapDestinations?: () => PublicMapDestination[];
   aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>;
   onAuthorizedStreamsChanged?: (count: number) => void;
   maxStreamClients?: number;
@@ -121,7 +121,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
   let publicStatsErrorUntil = 0;
   let aggregateStatsCache: { at: number; devices: Array<{ instance: string; id: string; count: number }> } | null = null;
   let aggregateStatsFlight: Promise<Array<{ instance: string; id: string; count: number }>> | null = null;
-  let publicAggregateCache: { at: number; stats: PublicAggregateStats } | null = null;
+  let publicAggregateCache: { at: number; stats: PublicAggregateStats } | null = null;\n  let publicMapCache: { at: number; destinations: PublicMapDestination[] } | null = null;
   let liveFeedEnabled = true;
   const notifyCount = () => options.onAuthorizedStreamsChanged?.(clients.size);
   const send = (res: http.ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8', extra: Record<string,string> = {}) => {
@@ -183,6 +183,19 @@ export function createAppServer(options: AppServerOptions): AppServer {
         send(res, 200, JSON.stringify(publicAggregateCache.stats), 'application/json; charset=utf-8');
       } catch {
         send(res, 503, 'Aggregate statistics unavailable');
+      }
+      return;
+    }
+    if (path === '/api/public/map' && req.method === 'GET') {
+      if (!options.publicMapDestinations) { send(res, 503, 'Map data unavailable'); return; }
+      try {
+        if (!publicMapCache || Date.now() - publicMapCache.at >= 2_000) {
+          publicMapCache = { at: Date.now(), destinations: options.publicMapDestinations() };
+        }
+        // Destination-only GeoIP aggregates; never expose query or client records.
+        send(res, 200, JSON.stringify({ destinations: publicMapCache.destinations }), 'application/json; charset=utf-8');
+      } catch {
+        send(res, 503, 'Map data unavailable');
       }
       return;
     }
