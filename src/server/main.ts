@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { APP_VERSION, type ClientConfig, type ServerStatus } from '../shared/types';
 import { AdGuardClient, Poller } from './adguard';
-import { aggregatePublicStats } from './aggregate';
+import { aggregatePublicMapDestinations, aggregatePublicStats } from './aggregate';
 import { ConfigError, loadConfig, type Config } from './config';
 import { MmdbLocator } from './geoip';
 import { createAppServer } from './http';
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     auth,
     telegram,
     trustProxyHeaders: config.trustProxyHeaders,
-    publicAggregateStats: () => aggregatePublicStats(window.snapshot(), config.windowMinutes),
+    publicAggregateStats: () => aggregatePublicStats(window.snapshot(), config.windowMinutes),\n    publicMapDestinations: () => aggregatePublicMapDestinations(window.snapshot()),
     aggregateTopDevices: async () => {
       const perInstance = await Promise.all(aghClients.map((client) => client.fetchAllTopDeviceCounts()));
       return perInstance.flatMap((counts, index) => Object.entries(counts).map(([id, count]) => ({
