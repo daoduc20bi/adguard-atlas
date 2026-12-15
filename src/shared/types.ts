@@ -26,7 +26,7 @@ export interface AtlasEvent {
   instance: string;
   /** Device name, or its IP address when AdGuard Home has no name for it */
   client: string;
-  /** Raw AdGuard Home client identifier used only for server-side ACL filtering. */
+  /** Exact ClientID for encrypted DNS, or empty when the query has no ClientID. */
   clientId?: string;
   /** Raw source address from the AGH query log, used as an ACL fallback. */
   clientAddress?: string;
