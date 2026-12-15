@@ -85,12 +85,13 @@ function readBody(req: http.IncomingMessage, max = 8192): Promise<string> {
     req.on('error', reject);
   });
 }
-const PUBLIC_CLIENT_IDS = new Set(['pdns', 'pdns-non', 'pdns-yt', 'pdns-child']);
-
 function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStore): AtlasEvent[] {
   const allowed = session.role === 'admin' ? null : auth.allowedClients(session);
-  return events.filter((event) => session.role === 'admin' || PUBLIC_CLIENT_IDS.has(event.clientId ?? '') || allowed!.some((c) =>
-    c.instance === event.instance && (c.clientId === event.clientId || c.clientId === event.clientAddress),
+  return events.filter((event) => session.role === 'admin' || allowed!.some((grant) =>
+    grant.instance === event.instance && (
+      (event.clientId !== undefined && event.clientId !== '' && grant.clientId === event.clientId) ||
+      ((!event.clientId || event.clientId === '') && grant.clientId === event.clientAddress)
+    ),
   )).map((event) => {
     const visible = { ...event };
     delete visible.clientId;
@@ -99,11 +100,10 @@ function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStor
   });
 }
 
-function filterStatus(data: unknown, session: AuthSession, auth: AuthStore): unknown {
+/** Non-admin sessions must not receive a count or subset of configured instances. */
+function filterStatus(data: unknown, session: AuthSession): unknown {
   if (session.role === 'admin' || !data || typeof data !== 'object' || !('instances' in data)) return data;
-  const allowedInstances = new Set(auth.allowedClients(session).map((item) => item.instance));
-  const status = data as { instances: Array<{ name: string }> };
-  return { ...status, instances: status.instances.filter((item) => allowedInstances.has(item.name)) };
+  return { ...(data as Record<string, unknown>), instances: [] };
 }
 
 export function createAppServer(options: AppServerOptions): AppServer {
@@ -159,7 +159,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
       return;
     }
     if (path === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) {
-      send(res, 200, JSON.stringify(options.health()), 'application/json; charset=utf-8'); return;
+      const health = options.health();\n      if (health && typeof health === 'object') delete (health as Record<string, unknown>).instances;\n      send(res, 200, JSON.stringify(health), 'application/json; charset=utf-8'); return;
     }
     if (path === '/telegram/webhook' && req.method === 'POST' && options.telegram) {
       try { const result = await options.telegram.handle(req, await readBody(req)); send(res, result.status, result.body); }
@@ -271,7 +271,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
       if (!liveFeedEnabled) { send(res, 503, 'Live Feed is disabled by the administrator'); return; }
       if (clients.size >= maxClients) { send(res, 503, 'Too many open streams'); return; }
       const snapshot = options.stream.snapshot();
-      const safeSnapshot = { ...snapshot, events: filterEvents(snapshot.events, auth.session, options.auth), status: filterStatus(snapshot.status, auth.session, options.auth) as SnapshotMessage['status'] };
+      const safeSnapshot = { ...snapshot, events: filterEvents(snapshot.events, auth.session, options.auth), status: filterStatus(snapshot.status, auth.session) as SnapshotMessage['status'] };
       res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
       res.write(`retry: 3000\nevent: snapshot\ndata: ${JSON.stringify(safeSnapshot)}\n\n`);
@@ -319,7 +319,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
       } else {
         for (const [res, info] of clients) {
           const session = options.auth?.getSession(info.token);
-          if (session) res.write(`event: status\ndata: ${JSON.stringify(filterStatus(data, session, options.auth!))}\n\n`);
+          if (session) res.write(`event: status\ndata: ${JSON.stringify(filterStatus(data, session))}\n\n`);
           else { res.end(); clients.delete(res); }
         }
       }
