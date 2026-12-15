@@ -1606,6 +1606,38 @@ a:hover {
   white-space: nowrap;
 }
 .account-actions button:hover { background: var(--raised); }
+
+.account-actions-desktop { display: flex; align-items: center; gap: 6px; }
+.account-menu { display: none; position: relative; }
+.account-menu summary {
+  list-style: none;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu-items {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  gap: 6px;
+  min-width: 170px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  background: var(--panel-solid);
+  box-shadow: var(--shadow);
+}
+.account-menu-items button { width: 100%; text-align: left; }
 .public-client-stats {
   width: 100%;
   padding: 14px 0;
@@ -1634,7 +1666,10 @@ a:hover {
 @media (max-width: 719.98px) {
   .topbar { gap: 7px; }
   .account-actions { margin-left: auto; padding-left: 0; }
-  .account-actions button { min-height: 32px; padding: 0 8px; font-size: 10.5px; }
+  .account-actions-desktop { display: none; }
+  .account-menu { display: block; }
+  .account-menu summary { min-height: 32px; padding: 0 9px; }
+  .account-menu-items button { min-height: 34px; padding: 0 10px; font-size: 11px; }
   .controls { order: 4; }
   .account-actions { order: 5; }
 }
