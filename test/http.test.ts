@@ -91,7 +91,7 @@ describe('http server', () => {
     });
     const response = await fetch(base + '/api/stats/top-devices', { headers: { Cookie: 'atlas_session=test' } });
     expect(response.status).toBe(200);
-    const payload = await response.json() as { source: string; devices: Array<{ instance: string; id: string; count: number }> };
+    const payload = await response.json() as { devices: Array<{ instance?: string; id: string; count: number }> };
     expect(payload.devices).toEqual([{ id: 'phone-id', count: 1200 }]);
   });
 
