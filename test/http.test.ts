@@ -49,7 +49,7 @@ async function start(options: { demo?: boolean; maxStreamClients?: number; role?
     adminClientCatalog: options.adminClientCatalog,
     health: () => ({ status: 'ok', instances: [{ name: 'dnscore1' }, { name: 'dnscore2' }] }),
     maxStreamClients: options.maxStreamClients,
-    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [], listUsers: () => [{ telegramId: '12345', role: 'admin', active: true }], listAcl: () => [], listMappings: () => [], setUserRole: () => {} } as unknown as AuthStore,
+    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [], listUsers: () => [{ telegramId: '12345', role: 'admin', active: true }], listAcl: () => [], listMappings: () => [], setUserRole: () => {}, audit: () => {} } as unknown as AuthStore,
   });
   await new Promise<void>((resolve) => app!.server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -256,6 +256,7 @@ describe('http server', () => {
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => { received += chunk; });
     });
+    req.on('error', () => {});
     await new Promise<void>((resolve) => {
       const check = () => received.includes('event: snapshot') ? resolve() : setTimeout(check, 5);
       check();
