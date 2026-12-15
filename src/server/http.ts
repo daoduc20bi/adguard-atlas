@@ -58,6 +58,7 @@ export interface AppServerOptions {
   auth?: AuthStore;
   telegram?: TelegramBot;
   publicTopDevices?: () => Promise<Record<string, number>>;
+  aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>;
   onAuthorizedStreamsChanged?: (count: number) => void;
   maxStreamClients?: number;
   trustProxyHeaders?: boolean;
@@ -115,6 +116,8 @@ export function createAppServer(options: AppServerOptions): AppServer {
   let publicStatsCache: { at: number; counts: Record<string, number> } | null = null;
   let publicStatsFlight: Promise<Record<string, number>> | null = null;
   let publicStatsErrorUntil = 0;
+  let aggregateStatsCache: { at: number; devices: Array<{ instance: string; id: string; count: number }> } | null = null;
+  let aggregateStatsFlight: Promise<Array<{ instance: string; id: string; count: number }>> | null = null;
   let liveFeedEnabled = true;
   const notifyCount = () => options.onAuthorizedStreamsChanged?.(clients.size);
   const send = (res: http.ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8', extra: Record<string,string> = {}) => {
@@ -139,6 +142,26 @@ export function createAppServer(options: AppServerOptions): AppServer {
     try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname); }
     catch { send(res, 400, 'Bad request'); return; }
 
+    if (path === '/api/stats/top-devices' && req.method === 'GET') {
+      const auth = sessionFor(req);
+      if (!auth || !options.auth) { send(res, 401, 'OTP authentication required'); return; }
+      if (!options.aggregateTopDevices) { send(res, 503, 'Aggregate statistics unavailable'); return; }
+      try {
+        if (!aggregateStatsCache || Date.now() - aggregateStatsCache.at >= 30_000) {
+          if (!aggregateStatsFlight) aggregateStatsFlight = options.aggregateTopDevices().finally(() => { aggregateStatsFlight = null; });
+          aggregateStatsCache = { at: Date.now(), devices: await aggregateStatsFlight };
+        }
+        const allowed = auth.session.role === 'admin' ? null : options.auth.allowedClients(auth.session);
+        const devices = aggregateStatsCache.devices
+          .filter((device) => auth.session.role === 'admin' || allowed!.some((grant) => grant.instance === device.instance && grant.clientId === device.id))
+          .map((device) => ({ ...device, count: Math.max(0, Math.floor(Number(device.count) || 0)) }))
+          .sort((a, b) => b.count - a.count);
+        send(res, 200, JSON.stringify({ source: 'AdGuard Home aggregate statistics', devices }), 'application/json; charset=utf-8');
+      } catch {
+        send(res, 503, 'Aggregate statistics unavailable');
+      }
+      return;
+    }
     if (path === '/api/public/top-devices' && req.method === 'GET') {
       if (!options.publicTopDevices || Date.now() < publicStatsErrorUntil) { send(res, 503, 'Aggregate statistics unavailable'); return; }
       try {
