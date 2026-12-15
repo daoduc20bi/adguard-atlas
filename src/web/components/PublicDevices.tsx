@@ -23,11 +23,12 @@ export function PublicDevices() {
   }, []);
 
   return <section className="public-devices public-client-stats">
-    <p className="eyebrow">PUBLIC CLIENT IDS</p>
-    <h2>Public Client ID statistics</h2>
-    <ul>{(devices.length ? devices : IDS.map((id) => ({ id, count: 0 }))).map((device) => <li key={device.id}>
-      <code>{device.id}</code><strong>{available ? new Intl.NumberFormat().format(device.count) : '—'}</strong>
-    </li>)}</ul>
+    <h3 className="eyebrow">Top devices</h3>
+    <ol className="bars">{(devices.length ? devices : IDS.map((id) => ({ id, count: 0 }))).map((device) => <li key={device.id}>
+      <div className="bar" style={{ '--w': Math.max(0, device.count / Math.max(1, ...devices.map((d) => d.count))) } as React.CSSProperties}>
+        <span className="bar-label mono">{device.id}</span><span className="bar-count">{available ? new Intl.NumberFormat().format(device.count) : '—'}</span>
+      </div>
+    </li>)}</ol>
     <small>{available ? 'Counts from AdGuard Home aggregate statistics. No query domains or Query Log entries are exposed.' : 'Aggregate statistics are temporarily unavailable. Only these four Client IDs are public.'}</small>
   </section>;
 }
