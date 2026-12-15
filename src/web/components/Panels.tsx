@@ -207,7 +207,7 @@ function Filters({ store, snap, privacyForced, adminMode = false, deviceOptions 
               onChange={(e) => store.setFilters({ device: e.target.value || null })}
             >
               <option value="">All devices</option>
-              {view.devices.map((d) => (
+              {devices.map((d) => (
                 <option key={d} value={d}>
                   {deviceLabel(store, d, snap, privacyForced)}
                 </option>
