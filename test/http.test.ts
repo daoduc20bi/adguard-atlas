@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createAppServer, type AppServer } from '../src/server/http';
 import type { AuthStore } from '../src/server/auth';
 import type { AtlasEvent, ClientConfig, SnapshotMessage } from '../src/shared/types';
+import type { PublicAggregateStats } from '../src/server/aggregate';
 
 let dir: string;
 let app: AppServer | undefined;
@@ -36,13 +37,14 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>>; aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>; allowed?: Array<{ subjectId: string; instance: string; clientId: string }> } = {}): Promise<string> {
+async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>>; publicAggregateStats?: () => PublicAggregateStats; aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>; allowed?: Array<{ subjectId: string; instance: string; clientId: string }> } = {}): Promise<string> {
   const snapshot = (): SnapshotMessage => ({ now: 123, events: options.events ?? [sample], status: { instances: [], geoip: true } });
   app = createAppServer({
     staticDir: dir,
     clientConfig: options.demo ? { ...clientConfig, mode: 'demo' } : clientConfig,
     stream: options.demo ? undefined : { snapshot },
     publicTopDevices: options.publicTopDevices,
+    publicAggregateStats: options.publicAggregateStats,
     aggregateTopDevices: options.aggregateTopDevices,
     health: () => ({ status: 'ok', instances: [{ name: 'dnscore1' }, { name: 'dnscore2' }] }),
     maxStreamClients: options.maxStreamClients,
@@ -153,6 +155,25 @@ describe('http server', () => {
       });
       expect(status).toBe(404);
     }
+  });
+
+  it('serves public counters as aggregate-only data without client or backend identity', async () => {
+    const publicAggregateStats: PublicAggregateStats = {
+      total: 42, perMinute: 3,
+      byClass: { allowed: 30, blocked: 10, local: 1, noanswer: 1 },
+      blockedShare: 10 / 42,
+      buckets: Array.from({ length: 60 }, () => [0, 0, 0] as [number, number, number]),
+      topCountries: [{ key: 'VN', label: 'Vietnam', count: 20, blocked: 4, cc: 'VN' }],
+      topDomains: [{ key: 'example.com', label: 'example.com', count: 12, blocked: 2 }],
+      countries: 1,
+    };
+    const base = await start({ publicAggregateStats: () => publicAggregateStats });
+    const response = await fetch(base + '/api/public/stats');
+    expect(response.status).toBe(200);
+    const payload = await response.json() as PublicAggregateStats;
+    expect(payload.total).toBe(42);
+    expect(payload.topDomains[0]?.label).toBe('example.com');
+    expect(JSON.stringify(payload)).not.toMatch(/clientId|dnscore|instance|clientAddress/);
   });
 
   it('exposes only the four public aggregate device counters', async () => {
