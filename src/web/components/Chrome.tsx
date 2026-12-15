@@ -115,7 +115,7 @@ export function TopBar({
       <div className="brand">
         <Logo />
         <span className="brand-name">
-          AdGuard <b>Atlas</b>
+          <b>DUC DNS</b>
         </span>
       </div>
       {(config.mode === 'demo' || authRole === 'admin') && <StatusChip snap={snap} config={config} publicMode={false} />}
@@ -277,7 +277,7 @@ export function KioskCaption({ snap, config }: { snap: Snapshot; config: ClientC
       <div className="kiosk-brand">
         <Logo size={22} />
         <span className="brand-name">
-          AdGuard <b>Atlas</b>
+          <b>DUC DNS</b>
         </span>
         {config.mode === 'demo' && <span className="kiosk-demo">synthetic demo</span>}
       </div>
