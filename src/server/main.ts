@@ -100,6 +100,7 @@ async function main(): Promise<void> {
       version: APP_VERSION,
       uptimeSeconds: uptime(startedAt),
       geoip: geo !== undefined,
+      instances: status().instances,
     }),
   });
 
