@@ -288,11 +288,11 @@ export class AtlasStore {
 
   /** Everything except the class filter. */
   private matchesBase(e: AtlasEvent, f: Filters, words: string[]): boolean {
-    if (f.device && e.client !== f.device) return false;
+    if (f.device && (e.clientId || e.client) !== f.device) return false;
     if (f.instance && e.instance !== f.instance) return false;
     if (words.length > 0) {
       const domain = e.domain.toLowerCase();
-      const client = e.client.toLowerCase();
+      const client = `${e.clientId ?? ''} ${e.client}`.toLowerCase();
       for (const w of words) if (!domain.includes(w) && !client.includes(w)) return false;
     }
     return true;
@@ -325,7 +325,9 @@ export class AtlasStore {
     let perMinute = 0;
 
     for (const e of this.events) {
-      allDevices.add(e.client);
+      const deviceKey = e.clientId || e.client;
+      const deviceLabel = e.clientId && e.clientId !== e.client ? `${e.clientId} · ${e.client}` : e.client;
+      allDevices.add(deviceKey);
       allInstances.add(e.instance);
       if (!this.matchesBase(e, filters, words)) continue;
       // Counted before the class filter, so hiding a class does not zero its own counter.
@@ -337,7 +339,7 @@ export class AtlasStore {
       const b = Math.min(BUCKETS - 1, Math.max(0, Math.floor((e.t - start) / bucketMs)));
       buckets[b]![e.cls === 'allowed' ? 0 : e.cls === 'blocked' ? 1 : 2]++;
       bump(domains, e.domain, e.domain, e);
-      bump(devices, e.client, e.client, e);
+      bump(devices, deviceKey, deviceLabel, e);
 
       const dest = e.dest;
       if (!dest) continue;
@@ -362,7 +364,7 @@ export class AtlasStore {
         detailTotal++;
         detailPlace = place;
         bump(detailDomains, e.domain, e.domain, e);
-        bump(detailDevices, e.client, e.client, e);
+        bump(detailDevices, deviceKey, deviceLabel, e);
         bump(detailCities, key, dest.city ?? 'Unknown place', e);
       }
     }
