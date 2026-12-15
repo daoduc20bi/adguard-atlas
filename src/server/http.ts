@@ -122,7 +122,8 @@ export function createAppServer(options: AppServerOptions): AppServer {
   let publicStatsErrorUntil = 0;
   let aggregateStatsCache: { at: number; devices: Array<{ instance: string; id: string; count: number }> } | null = null;
   let aggregateStatsFlight: Promise<Array<{ instance: string; id: string; count: number }>> | null = null;
-  let publicAggregateCache: { at: number; stats: PublicAggregateStats } | null = null;\n  let publicMapCache: { at: number; destinations: PublicMapDestination[] } | null = null;
+  let publicAggregateCache: { at: number; stats: PublicAggregateStats } | null = null;
+  let publicMapCache: { at: number; destinations: PublicMapDestination[] } | null = null;
   let liveFeedEnabled = true;
   const notifyCount = () => options.onAuthorizedStreamsChanged?.(clients.size);
   const send = (res: http.ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8', extra: Record<string,string> = {}) => {
