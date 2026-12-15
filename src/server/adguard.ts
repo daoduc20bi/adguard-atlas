@@ -68,7 +68,7 @@ export class AdGuardClient {
     const result: Record<string, number> = Object.fromEntries(byAddress);
     for (const client of clientList.clients ?? []) {
       for (const id of new Set([...(client.ids ?? []), ...(client.ip_addrs ?? [])])) {
-        result[id] = (result[id] ?? 0) + (byAddress.get(id) ?? 0);
+        result[id] ??= 0;
       }
     }
     return result;
