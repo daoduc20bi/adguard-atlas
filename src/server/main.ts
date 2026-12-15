@@ -64,6 +64,7 @@ async function main(): Promise<void> {
   });
 
   const auth = new AuthStore(config.authDbPath, config.authPepper, config.adminTelegramIds);
+  for (const instance of config.instances) auth.renameInstance(instance.legacyName, instance.name);
   const telegram = new TelegramBot({ token: config.telegramBotToken, webhookSecret: config.telegramWebhookSecret, auth });
   const pollers: Poller[] = [];
   const aghClients = config.instances.map((instance) => new AdGuardClient(instance));
