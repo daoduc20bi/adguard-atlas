@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 
-type Device = { instance: string; id: string; count: number };
+type Device = { instance?: string; id: string; count: number };
 
 const number = new Intl.NumberFormat();
 
@@ -33,7 +33,7 @@ export function AggregateTopDevices() {
               {devices.map((device) => (
                 <li key={device.instance + ':' + device.id}>
                   <div className="bar" style={{ '--w': Math.max(0, Math.min(1, device.count / max)) } as CSSProperties}>
-                    <span className="bar-label mono">{device.id}<small className="aggregate-instance"> · {device.instance}</small></span>
+                    <span className="bar-label mono">{device.id}{device.instance && <small className="aggregate-instance"> · {device.instance}</small>}</span>
                     <span className="bar-count">{number.format(device.count)}</span>
                   </div>
                 </li>
