@@ -209,6 +209,11 @@ export class AtlasStore {
     if (sourceNow !== undefined) this.clockOffset = sourceNow - Date.now();
     this.events = events.slice();
     this.prune();
+    // A fresh SSE snapshot does not pass through ingest(); seed the map with a
+    // bounded tail so authorized clients see recent GeoIP flows on connect.
+    for (const event of this.events.slice(-80)) {
+      for (const listener of this.liveListeners) listener(event);
+    }
     this.set({ ready: true, view: this.compute(this.snapshot.filters, this.snapshot.selection) });
   }
 
