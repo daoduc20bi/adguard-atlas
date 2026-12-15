@@ -36,7 +36,7 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>> } = {}): Promise<string> {
+async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>>; allowed?: Array<{ subjectId: string; instance: string; clientId: string }> } = {}): Promise<string> {
   const snapshot = (): SnapshotMessage => ({ now: 123, events: options.events ?? [sample], status: { instances: [], geoip: true } });
   app = createAppServer({
     staticDir: dir,
@@ -45,7 +45,7 @@ async function start(options: { demo?: boolean; maxStreamClients?: number; role?
     publicTopDevices: options.publicTopDevices,
     health: () => ({ status: 'ok' }),
     maxStreamClients: options.maxStreamClients,
-    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => [] } as unknown as AuthStore,
+    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [] } as unknown as AuthStore,
   });
   await new Promise<void>((resolve) => app!.server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -150,13 +150,17 @@ describe('http server', () => {
     expect((await fetch(base + '/api/events')).status).toBe(401);
   });
 
-  it('lets regular users see the four public IDs plus only their explicit ACL clients', async () => {
+  it('only streams exact ACL Client IDs to regular users; public IDs are not an implicit log grant', async () => {
     const publicDevice: AtlasEvent = { ...sample, id: 'public', client: 'pdns', clientId: 'pdns' };
     const privateDevice: AtlasEvent = { ...sample, id: 'private', client: 'phone', clientId: 'private-phone' };
-    const base = await start({ role: 'user', events: [sample, publicDevice, privateDevice] });
+    const base = await start({
+      role: 'user',
+      events: [sample, publicDevice, privateDevice],
+      allowed: [{ subjectId: '12345', instance: 'a', clientId: 'private-phone' }],
+    });
     const frames = await readStream(base + '/api/events', 1);
     const payload = JSON.parse(frames[0]!.split('data: ')[1]!) as SnapshotMessage;
-    expect(payload.events).toEqual([{ ...publicDevice, clientId: undefined }].map(({ clientId: _id, clientAddress: _address, ...event }) => event));
+    expect(payload.events).toEqual([{ ...privateDevice, clientId: undefined }].map(({ clientId: _id, clientAddress: _address, ...event }) => event));
   });
 
   it('streams the current window first, then live events (F21)', async () => {
