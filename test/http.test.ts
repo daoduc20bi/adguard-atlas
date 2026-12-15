@@ -49,7 +49,7 @@ async function start(options: { demo?: boolean; maxStreamClients?: number; role?
     adminClientCatalog: options.adminClientCatalog,
     health: () => ({ status: 'ok', instances: [{ name: 'dnscore1' }, { name: 'dnscore2' }] }),
     maxStreamClients: options.maxStreamClients,
-    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [], listUsers: () => [{ telegramId: '12345', role: 'admin', active: true }], listAcl: () => [], listMappings: () => [], setUserRole: () => {}, audit: () => {} } as unknown as AuthStore,
+    auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [], listUsers: () => [{ telegramId: '12345', role: 'admin', active: true }], listAcl: () => [], listMappings: () => [], listAudit: () => [], addUser: () => {}, setUserRole: () => {}, removeUser: () => {}, setGrant: () => {}, setClientMapping: () => {}, audit: () => {} } as unknown as AuthStore,
   });
   await new Promise<void>((resolve) => app!.server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -216,6 +216,29 @@ describe('http server', () => {
     const userBase = await start({ role: 'user' });
     expect((await fetch(userBase + '/api/admin/overview', { headers: { Cookie: 'atlas_session=test' } })).status).toBe(403);
     expect((await fetch(userBase + '/api/admin/available-clients', { headers: { Cookie: 'atlas_session=test' } })).status).toBe(403);
+  });
+
+  it('protects every admin management endpoint from regular users', async () => {
+    const base = await start({ role: 'user' });
+    for (const path of [
+      '/api/admin/users', '/api/admin/acl', '/api/admin/clients', '/api/admin/audit',
+      '/api/admin/live-feed', '/api/admin/overview', '/api/admin/available-clients',
+    ]) {
+      expect((await fetch(base + path, { headers: { Cookie: 'atlas_session=test' } })).status).toBe(403);
+    }
+    expect((await fetch(base + '/api/admin/users/role', {
+      method: 'POST', headers: { Cookie: 'atlas_session=test', 'content-type': 'application/json' },
+      body: JSON.stringify({ telegramId: '22222', role: 'admin' }),
+    })).status).toBe(403);
+  });
+
+  it('accepts Admin role edits through the protected management endpoint', async () => {
+    const base = await start();
+    const response = await fetch(base + '/api/admin/users/role', {
+      method: 'POST', headers: { Cookie: 'atlas_session=test', 'content-type': 'application/json' },
+      body: JSON.stringify({ telegramId: '22222', role: 'admin' }),
+    });
+    expect(response.status).toBe(200);
   });
 
   it('requires OTP authentication before opening the event stream', async () => {
