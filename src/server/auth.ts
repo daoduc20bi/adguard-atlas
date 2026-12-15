@@ -84,6 +84,7 @@ export class AuthStore {
   addUser(telegramId: string, role: UserRole = 'user', actorId: string | 'bootstrap' = 'bootstrap'): void {
     if (!validTelegramId(telegramId)) throw new Error('Invalid Telegram ID');
     const existing = this.db.prepare('SELECT role, active FROM users WHERE telegram_id=?').get(telegramId) as { role: UserRole; active: number } | undefined;
+    if (actorId !== 'bootstrap' && telegramId === actorId && role !== 'admin') throw new Error('You cannot demote your own administrator account');
     if (actorId !== 'bootstrap' && existing?.active === 1 && existing.role === 'admin' && role !== 'admin' && this.activeAdminCount() <= 1) {
       throw new Error('Cannot demote the last active administrator');
     }
@@ -101,6 +102,7 @@ export class AuthStore {
   }
 
   setUserRole(telegramId: string, role: UserRole, actorId: string): void {
+    if (telegramId === actorId && role !== 'admin') throw new Error('You cannot demote your own administrator account');
     const user = this.db.prepare('SELECT role, active FROM users WHERE telegram_id=?').get(telegramId) as { role: UserRole; active: number } | undefined;
     if (!user || user.active !== 1) throw new Error('User is not active');
     if (user.role === 'admin' && role !== 'admin' && this.activeAdminCount() <= 1) {
