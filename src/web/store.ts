@@ -220,6 +220,8 @@ export class AtlasStore {
         for (const l of this.liveListeners) l(e);
       }
     }
+    // Events from different resolver instances can arrive out of order.
+    this.events.sort((a, b) => a.t - b.t);
     this.dirty = true;
   }
 
