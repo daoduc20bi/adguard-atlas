@@ -72,3 +72,41 @@ export function aggregatePublicStats(events: AtlasEvent[], windowMinutes: number
     countries: countries.size,
   };
 }
+
+
+export interface PublicMapDestination {
+  lat: number;
+  lon: number;
+  city?: string;
+  country?: string;
+  cc?: string;
+  last: number;
+}
+
+/**
+ * Public map animation receives destination GeoIP points only. No source IP,
+ * Client ID, domain, query type, or resolver identity is returned.
+ */
+export function aggregatePublicMapDestinations(events: AtlasEvent[], now = Date.now(), limit = 140): PublicMapDestination[] {
+  const grouped = new Map<string, PublicMapDestination>();
+  const cutoff = now - 15 * 60_000;
+  for (const event of events) {
+    if (event.cls !== 'allowed' || event.t < cutoff || event.t > now || !event.dest) continue;
+    const lat = Number(event.dest.lat.toFixed(2));
+    const lon = Number(event.dest.lon.toFixed(2));
+    const key = `${lat},${lon}`;
+    const current = grouped.get(key);
+    if (current) {
+      if (event.t > current.last) current.last = event.t;
+    } else {
+      grouped.set(key, {
+        lat, lon,
+        ...(event.dest.city ? { city: event.dest.city } : {}),
+        ...(event.dest.country ? { country: event.dest.country } : {}),
+        ...(event.dest.cc ? { cc: event.dest.cc } : {}),
+        last: event.t,
+      });
+    }
+  }
+  return [...grouped.values()].sort((a, b) => b.last - a.last).slice(0, limit);
+}
