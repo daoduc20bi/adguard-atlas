@@ -31,6 +31,13 @@ describe('Telegram OTP authentication and ACL', () => {
     expect(result?.session.role).toBe('admin');
     expect(store.verifyOtp(code!)).toBeNull();
     expect(store.getSession(result?.token)?.telegramId).toBe('12345');
+    expect(result!.session.expiresAt - Date.now()).toBeGreaterThan(15 * 60_000);
+
+    // A service restart must not invalidate an otherwise-valid browser session.
+    const dbPath = join(directory, 'auth.sqlite');
+    store.close();
+    auth = new AuthStore(dbPath, 'test-pepper-that-is-long-enough-123456789', ['12345']);
+    expect(auth.getSession(result!.token)?.telegramId).toBe('12345');
   });
 
   it('filters mapped clients through explicit Telegram-to-Telegram grants', () => {
