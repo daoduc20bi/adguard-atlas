@@ -181,40 +181,25 @@ function Filters({ store, snap, privacyForced, adminMode = false, deviceOptions 
         </label>
       )}
       <div className="filter-row">
-        {adminMode ? (
-          <label className="field field-select" data-active={filters.deviceIds.length > 0}>
-            <select
-              multiple
-              size={5}
-              value={filters.deviceIds}
-              aria-label="Client IDs (select multiple)"
-              title="Choose one or more Client IDs; leave empty for all"
-              onChange={(e) => store.setFilters({ deviceIds: Array.from(e.target.selectedOptions, option => option.value) })}
-            >
-              {devices.map((d) => (
-                <option key={d} value={d}>
-                  {deviceLabel(store, d, snap, privacyForced)}
-                </option>
-              ))}
-            </select>
-            <small>Ctrl/⌘ + click to select multiple; clear all selections to show all IDs.</small>
-          </label>
-        ) : (
-          <label className="field field-select" data-active={filters.device !== null}>
-            <select
-              value={filters.device ?? ''}
-              aria-label="Device"
-              onChange={(e) => store.setFilters({ device: e.target.value || null })}
-            >
-              <option value="">All devices</option>
-              {devices.map((d) => (
-                <option key={d} value={d}>
-                  {deviceLabel(store, d, snap, privacyForced)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <label className="field field-select" data-active={filters.device !== null || filters.deviceIds.length > 0}>
+          <select
+            value={filters.deviceIds[0] ?? filters.device ?? ''}
+            aria-label="Client ID"
+            title="Filter Live Feed by exact Client ID"
+            onChange={(e) => {
+              const id = e.target.value || null;
+              if (adminMode) store.setFilters({ deviceIds: id ? [id] : [] });
+              else store.setFilters({ device: id });
+            }}
+          >
+            <option value="">All Client IDs</option>
+            {devices.map((d) => (
+              <option key={d} value={d}>
+                {deviceLabel(store, d, snap, privacyForced)}
+              </option>
+            ))}
+          </select>
+        </label>
         {adminMode && view.instances.length > 1 && (
           <label className="field field-select" data-active={filters.instance !== null}>
             <select
