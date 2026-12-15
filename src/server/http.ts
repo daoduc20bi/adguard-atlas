@@ -94,7 +94,7 @@ function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStor
     ),
   )).map((event) => {
     const visible = { ...event };
-    delete visible.clientId;
+    // Authorized viewers may group by the exact ClientID; source IP stays server-side.
     delete visible.clientAddress;
     return visible;
   });
