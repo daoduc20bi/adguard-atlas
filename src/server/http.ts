@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import type { ClientConfig, SnapshotMessage, AtlasEvent } from '../shared/types';
 import type { AuthStore, AuthSession } from './auth';
 import type { TelegramBot } from './telegram';
+import type { PublicAggregateStats } from './aggregate';
 
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:",
@@ -58,6 +59,7 @@ export interface AppServerOptions {
   auth?: AuthStore;
   telegram?: TelegramBot;
   publicTopDevices?: () => Promise<Record<string, number>>;
+  publicAggregateStats?: () => PublicAggregateStats;
   aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>;
   onAuthorizedStreamsChanged?: (count: number) => void;
   maxStreamClients?: number;
@@ -163,6 +165,16 @@ export function createAppServer(options: AppServerOptions): AppServer {
             }, new Map<string, number>()), ([id, count]) => ({ id, count }))
               .sort((a, b) => b.count - a.count);
         send(res, 200, JSON.stringify({ source: 'AdGuard Home aggregate statistics', devices }), 'application/json; charset=utf-8');
+      } catch {
+        send(res, 503, 'Aggregate statistics unavailable');
+      }
+      return;
+    }
+    if (path === '/api/public/stats' && req.method === 'GET') {
+      if (!options.publicAggregateStats) { send(res, 503, 'Aggregate statistics unavailable'); return; }
+      try {
+        // This endpoint returns aggregate counters only: no raw events, Client IDs, or instance metadata.
+        send(res, 200, JSON.stringify(options.publicAggregateStats()), 'application/json; charset=utf-8');
       } catch {
         send(res, 503, 'Aggregate statistics unavailable');
       }
