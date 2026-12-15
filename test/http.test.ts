@@ -241,6 +241,23 @@ describe('http server', () => {
     expect(response.status).toBe(200);
   });
 
+  it('returns only the authenticated user Client IDs, while Admin gets the configured catalog', async () => {
+    const catalog = [{ instance: 'dnscore1', name: 'Phone', id: 'phone-id' }, { instance: 'dnscore2', name: 'Laptop', id: 'laptop-id' }];
+    const adminBase = await start({ adminClientCatalog: async () => catalog });
+    const adminResponse = await fetch(adminBase + '/api/auth/client-ids', { headers: { Cookie: 'atlas_session=test' } });
+    expect(adminResponse.status).toBe(200);
+    expect(await adminResponse.json()).toEqual({ clients: ['laptop-id', 'phone-id'] });
+
+    const userBase = await start({ role: 'user', allowed: [
+      { subjectId: '12345', instance: 'dnscore1', clientId: 'phone-id' },
+      { subjectId: '12345', instance: 'dnscore2', clientId: 'private-id' },
+    ] });
+    const userResponse = await fetch(userBase + '/api/auth/client-ids', { headers: { Cookie: 'atlas_session=test' } });
+    expect(userResponse.status).toBe(200);
+    expect(await userResponse.json()).toEqual({ clients: ['phone-id', 'private-id'] });
+    expect((await fetch(userBase + '/api/auth/client-ids')).status).toBe(401);
+  });
+
   it('requires OTP authentication before opening the event stream', async () => {
     const base = await start();
     expect((await fetch(base + '/api/events')).status).toBe(401);
