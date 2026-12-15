@@ -130,7 +130,7 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMo
       {publicMode && <PublicDevices />}
 
       <TopList
-        title={`Top countries${view.countries > 0 ? ` · ${view.countries}` : ''}`
+        title={`Top countries${view.countries > 0 ? ` · ${view.countries}` : ''}`}
         rows={view.topCountries}
         hint="Show what is behind this country"
         render={(row) => (
