@@ -242,6 +242,15 @@ describe('store', () => {
     expect(store.getSnapshot().view.detail).toBeNull();
   });
 
+  it('applies a single Client ID selection and clears the Admin multi-select state', () => {
+    const store = fresh();
+    store.setFilters({ deviceIds: ['phone-id', 'laptop-id'] });
+    expect(store.getSnapshot().filters.deviceIds).toEqual(['phone-id', 'laptop-id']);
+    store.setFilters({ device: 'phone-id' });
+    expect(store.getSnapshot().filters.device).toBe('phone-id');
+    expect(store.getSnapshot().filters.deviceIds).toEqual([]);
+  });
+
   it('passes live events on only when they match the filters, and keeps collecting', () => {
     const store = fresh();
     const live: string[] = [];
