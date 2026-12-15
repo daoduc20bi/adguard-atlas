@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { PublicDevices } from './PublicDevices';
+import { AggregateTopDevices } from './AggregateTopDevices';
 import { QUERY_CLASSES, type AtlasEvent, type QueryClass } from '../../shared/types';
 import { filtersActive, placeKey, type AtlasStore, type Row, type Snapshot } from '../store';
 import { CLASS_HINT, CLASS_LABEL, ClassGlyph, Domain, fmt, fmtCompact, fmtShare, fmtTime, Icon, whereOf } from './bits';
@@ -150,15 +151,7 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMo
           if (!snap.privacy && !row.key.startsWith('~')) store.setFilters({ text: row.key });
         }}
       />
-      {!publicMode && (
-        <TopList
-          title="Top devices"
-          rows={view.topDevices}
-          hint="Filter the map to this device"
-          render={(row) => deviceLabel(store, row.label, snap, privacyForced)}
-          onPick={(row) => store.setFilters({ device: filters.device === row.key ? null : row.key })}
-        />
-      )}
+      {!publicMode && <AggregateTopDevices />}
     </aside>
   );
 }
