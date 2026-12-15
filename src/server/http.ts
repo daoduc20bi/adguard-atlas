@@ -152,10 +152,16 @@ export function createAppServer(options: AppServerOptions): AppServer {
           aggregateStatsCache = { at: Date.now(), devices: await aggregateStatsFlight };
         }
         const allowed = auth.session.role === 'admin' ? null : options.auth.allowedClients(auth.session);
-        const devices = aggregateStatsCache.devices
+        const scoped = aggregateStatsCache.devices
           .filter((device) => auth.session.role === 'admin' || allowed!.some((grant) => grant.instance === device.instance && grant.clientId === device.id))
-          .map((device) => ({ ...device, count: Math.max(0, Math.floor(Number(device.count) || 0)) }))
-          .sort((a, b) => b.count - a.count);
+          .map((device) => ({ ...device, count: Math.max(0, Math.floor(Number(device.count) || 0)) }));
+        const devices = auth.session.role === 'admin'
+          ? scoped.sort((a, b) => b.count - a.count)
+          : Array.from(scoped.reduce((grouped, device) => {
+              grouped.set(device.id, (grouped.get(device.id) ?? 0) + device.count);
+              return grouped;
+            }, new Map<string, number>()), ([id, count]) => ({ id, count }))
+              .sort((a, b) => b.count - a.count);
         send(res, 200, JSON.stringify({ source: 'AdGuard Home aggregate statistics', devices }), 'application/json; charset=utf-8');
       } catch {
         send(res, 503, 'Aggregate statistics unavailable');
