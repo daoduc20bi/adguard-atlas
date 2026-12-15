@@ -98,20 +98,29 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
     <div className="admin-columns">
       <form className="admin-form" onSubmit={setGrant}>
         <h3>Grant viewer → target</h3>
-        <input value={viewerId} onChange={e => setViewerId(e.target.value)} placeholder="Viewer Telegram ID" required />
-        <input value={subjectId} onChange={e => setSubjectId(e.target.value)} placeholder="Target Telegram ID" required />
+        <select value={viewerId} onChange={e => setViewerId(e.target.value)} required>
+          <option value="">Choose viewer</option>
+          {users.filter(u => u.active).map(u => <option key={u.telegramId} value={u.telegramId}>{u.telegramId} · {u.role}</option>)}
+        </select>
+        <select value={subjectId} onChange={e => setSubjectId(e.target.value)} required>
+          <option value="">Choose target user</option>
+          {users.filter(u => u.active).map(u => <option key={u.telegramId} value={u.telegramId}>{u.telegramId} · {u.role}</option>)}
+        </select>
         <button disabled={busy}>Grant access</button>
       </form>
       <form className="admin-form" onSubmit={setMapping}>
         <h3>Map Client ID</h3>
-        <input value={mapSubject} onChange={e => setMapSubject(e.target.value)} placeholder="Owner Telegram ID" required />
+        <select value={mapSubject} onChange={e => setMapSubject(e.target.value)} required>
+          <option value="">Choose Client ID owner</option>
+          {users.filter(u => u.active).map(u => <option key={u.telegramId} value={u.telegramId}>{u.telegramId} · {u.role}</option>)}
+        </select>
         <select value={instance} onChange={e => { setInstance(e.target.value); setClientId(''); }} required>
           <option value="">Choose resolver</option>
           {[...new Set(catalog.map(c => c.instance))].map(name => <option key={name} value={name}>{name}</option>)}
         </select>
         <select value={clientId} onChange={e => setClientId(e.target.value)} required disabled={!instance}>
           <option value="">Choose exact Client ID / address</option>
-          {catalog.filter(c => c.instance === instance).map(c => <option key={c.id} value={c.id}>{c.id}{c.name ? ' · ' + c.name : ''}</option>)}
+          {catalog.filter(c => c.instance === instance).map(c => <option key={c.instance + ':' + c.id + ':' + c.name} value={c.id}>{c.id}{c.name ? ' · ' + c.name : ''}</option>)}
         </select>
         {catalog.length === 0 && <small>Resolver client catalog unavailable. Check AdGuard connectivity before assigning a mapping.</small>}
         <button disabled={busy}>Add mapping</button>
