@@ -6,6 +6,8 @@ export interface InstanceConfig {
   /** The number in `ADGUARD_<n>_…` */
   index: number;
   name: string;
+  /** Previous display key, used once to migrate existing ACL rows. */
+  legacyName: string;
   /** Base URL without a trailing slash */
   url: string;
   user: string;
@@ -120,6 +122,7 @@ function instances(env: Env, readFile: ReadFile): InstanceConfig[] {
     result.push({
       index,
       name: index === 1 ? 'dnscore1' : index === 2 ? 'dnscore2' : (env[`${prefix}NAME`]?.trim() || url.hostname),
+      legacyName: env[`${prefix}NAME`]?.trim() || url.hostname,
       url: (url.origin + url.pathname).replace(/\/+$/, ''),
       user,
       password,
