@@ -91,7 +91,28 @@ export class AuthStore {
     if (actorId !== 'bootstrap') this.audit(actorId, 'user.add_or_update', telegramId);
   }
 
+  private activeAdminCount(): number {
+    const row = this.db.prepare("SELECT COUNT(*) AS count FROM users WHERE active=1 AND role='admin'").get() as { count: number };
+    return row.count;
+  }
+
+  setUserRole(telegramId: string, role: UserRole, actorId: string): void {
+    const user = this.db.prepare('SELECT role, active FROM users WHERE telegram_id=?').get(telegramId) as { role: UserRole; active: number } | undefined;
+    if (!user || user.active !== 1) throw new Error('User is not active');
+    if (user.role === 'admin' && role !== 'admin' && this.activeAdminCount() <= 1) {
+      throw new Error('Cannot demote the last active administrator');
+    }
+    this.db.prepare('UPDATE users SET role=? WHERE telegram_id=?').run(role, telegramId);
+    this.audit(actorId, 'user.role_change', telegramId + ':' + user.role + '->' + role);
+  }
+
   removeUser(telegramId: string, actorId: string): void {
+    if (telegramId === actorId) throw new Error('You cannot disable your own account');
+    const user = this.db.prepare('SELECT role, active FROM users WHERE telegram_id=?').get(telegramId) as { role: UserRole; active: number } | undefined;
+    if (!user || user.active !== 1) throw new Error('User is not active');
+    if (user.role === 'admin' && this.activeAdminCount() <= 1) {
+      throw new Error('Cannot disable the last active administrator');
+    }
     this.db.prepare('UPDATE users SET active=0 WHERE telegram_id=?').run(telegramId);
     this.db.prepare('DELETE FROM sessions WHERE telegram_id=?').run(telegramId);
     this.db.prepare('DELETE FROM otp_challenges WHERE telegram_id=?').run(telegramId);
