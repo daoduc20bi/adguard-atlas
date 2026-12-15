@@ -74,6 +74,18 @@ export class AdGuardClient {
     return result;
   }
 
+  /** Current configured Client IDs and source addresses for Admin ACL assignment. */
+  async fetchClientCatalog(): Promise<Array<{ name: string; id: string }>> {
+    const raw = await this.fetchJson('/control/clients') as { clients?: Array<{ name?: string; ids?: string[]; ip_addrs?: string[] }> };
+    const result: Array<{ name: string; id: string }> = [];
+    for (const client of raw.clients ?? []) {
+      for (const id of new Set([...(client.ids ?? []), ...(client.ip_addrs ?? [])])) {
+        if (typeof id === 'string' && id.trim()) result.push({ name: client.name ?? '', id });
+      }
+    }
+    return result;
+  }
+
   /** Aggregate-only counters for the fixed public Client IDs. */
   async fetchTopDeviceCounts(publicIds: string[]): Promise<Record<string, number>> {
     const all = await this.fetchAllTopDeviceCounts();
