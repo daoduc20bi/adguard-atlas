@@ -287,6 +287,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
             aclGrants: acl.length,
             clientMappings: mappings.length,
             liveFeedEnabled,
+            actorTelegramId: auth.session.telegramId,
             core: options.health(),
           };
           send(res, 200, JSON.stringify(overview), 'application/json; charset=utf-8'); return;
