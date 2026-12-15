@@ -49,7 +49,7 @@ export class TelegramBot {
     this.lastIssued.set(id, now);
     const code = this.options.auth.createOtp(id);
     const text = code
-      ? \`DUC DNS login code: \${code}\nValid for 15 minutes. Single use. Do not share this code.\`
+      ? `DUC DNS login code: ${code}\nValid for 15 minutes. Single use. Do not share this code.`
       : 'This Telegram account is not registered or has been disabled. Contact the administrator.';
     await this.sendMessage(String(chatId), text);
     return { status: 200, body: 'OK' };
@@ -58,7 +58,7 @@ export class TelegramBot {
   private async sendMessage(chatId: string, text: string): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const req = request(
-        \`https://api.telegram.org/bot\${this.options.token}/sendMessage\`,
+        `https://api.telegram.org/bot${this.options.token}/sendMessage`,
         {
           method: 'POST',
           family: 4,
@@ -75,7 +75,7 @@ export class TelegramBot {
           response.on('end', () => {
             const status = response.statusCode ?? 0;
             if (status < 200 || status >= 300) {
-              reject(new Error(\`Telegram API returned HTTP \${status}\`));
+              reject(new Error(`Telegram API returned HTTP ${status}`));
               return;
             }
             let result: { ok?: boolean };
