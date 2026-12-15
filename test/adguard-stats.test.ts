@@ -4,7 +4,7 @@ import { AdGuardClient } from '../src/server/adguard';
 import type { InstanceConfig } from '../src/server/config';
 
 describe('aggregate public device statistics', () => {
-  it('maps top-client IP counts to configured public client names only', async () => {
+  it('maps aggregate counters to exact public Client IDs even when display names overlap', async () => {
     const requestPaths: string[] = [];
     const server = http.createServer((req, res) => {
       requestPaths.push(req.url ?? '');
