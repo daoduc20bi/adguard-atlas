@@ -150,7 +150,7 @@ describe('store', () => {
     store.onLive((event) => replayed.push(event.id));
     expect(replayed).toHaveLength(FEED_SIZE);
     expect(replayed[0]).toBe(String(16));
-    expect(replayed.at(-1)).toBe(String(FEED_SIZE + 15));
+    expect(replayed[replayed.length - 1]).toBe(String(FEED_SIZE + 15));
   });
 
   it('keeps every country available instead of truncating the list to six', () => {
