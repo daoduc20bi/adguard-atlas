@@ -91,7 +91,7 @@ describe('http server', () => {
     expect(response.status).toBe(200);
     const payload = await response.json() as { source: string; devices: Array<{ instance: string; id: string; count: number }> };
     expect(payload.source).toBe('AdGuard Home aggregate statistics');
-    expect(payload.devices).toEqual([{ instance: 'dnscore1', id: 'phone-id', count: 1200 }]);
+    expect(payload.devices).toEqual([{ id: 'phone-id', count: 1200 }]);
   });
 
   it('requires an authenticated session for aggregate Top Devices', async () => {
