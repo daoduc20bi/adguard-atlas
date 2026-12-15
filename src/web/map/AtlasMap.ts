@@ -589,24 +589,76 @@ export class AtlasMap {
   }
 
   private drawVietnamSovereigntyLabel(ctx: CanvasRenderingContext2D): void {
-    const [x, y] = this.project(113.5, 13.5);
-    if (x < -180 || y < -80 || x > this.width + 180 || y > this.height + 80) return;
+    // Reference points for named islands/reefs in the two archipelagoes.
+    // These are geographic markers, not a claimed maritime boundary or an outline.
+    const features = [
+      // Hoang Sa (Paracel): Pattle, Duncan, Woody, Lincoln and Triton.
+      { lon: 111.6072, lat: 16.5341 },
+      { lon: 111.7103, lat: 16.4518 },
+      { lon: 112.3377, lat: 16.8347 },
+      { lon: 112.7304, lat: 16.6666 },
+      { lon: 111.2042, lat: 15.7850 },
+      // Truong Sa (Spratly): Spratly Island, Amboyna Cay, Namyit,
+      // Southwest Cay and Fiery Cross Reef.
+      { lon: 111.9203, lat: 8.6450 },
+      { lon: 112.9167, lat: 7.8975 },
+      { lon: 114.3660, lat: 10.1795 },
+      { lon: 114.3320, lat: 11.4290 },
+      { lon: 112.8885, lat: 9.5481 },
+    ];
 
     ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = this.palette.halo;
-    ctx.fillStyle = this.palette.label;
+    ctx.lineCap = 'round';
 
-    ctx.font = `600 9.5px ${this.font}`;
-    ctx.strokeText('HOÀNG SA – TRƯỜNG SA', x, y - 6);
-    ctx.fillText('HOÀNG SA – TRƯỜNG SA', x, y - 6);
+    // Small fixed geographic markers make the island/reef locations visible
+    // even when no DNS destination activity is present there.
+    for (const point of features) {
+      const [x, y] = this.project(point.lon, point.lat);
+      if (x < -8 || y < -8 || x > this.width + 8 || y > this.height + 8) continue;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = this.palette.halo;
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#f2c66d';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, 1, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff0bf';
+      ctx.fill();
+    }
 
-    ctx.font = `500 8px ${this.font}`;
-    ctx.strokeText('THUỘC CHỦ QUYỀN VIỆT NAM', x, y + 6);
-    ctx.fillText('THUỘC CHỦ QUYỀN VIỆT NAM', x, y + 6);
+    const drawCallout = (lon: number, lat: number, dx: number, dy: number, title: string) => {
+      const [x, y] = this.project(lon, lat);
+      const tx = x + dx;
+      const ty = y + dy;
+      if (x < -180 || y < -100 || x > this.width + 180 || y > this.height + 100) return;
+
+      ctx.strokeStyle = '#f2c66d';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(tx, ty + 2);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = this.palette.halo;
+      ctx.fillStyle = '#f6d58a';
+      ctx.font = `700 10px ${this.font}`;
+      ctx.strokeText(title, tx, ty - 5);
+      ctx.fillText(title, tx, ty - 5);
+      ctx.font = `600 7.5px ${this.font}`;
+      ctx.strokeText('CHỦ QUYỀN VIỆT NAM', tx, ty + 7);
+      ctx.fillText('CHỦ QUYỀN VIỆT NAM', tx, ty + 7);
+    };
+
+    // Label anchors are separate and close to each archipelago, not a shared
+    // midpoint in the East Sea.
+    drawCallout(112.05, 16.35, 8, -27, 'QUẦN ĐẢO HOÀNG SA');
+    drawCallout(113.45, 9.45, 8, 27, 'QUẦN ĐẢO TRƯỜNG SA');
     ctx.restore();
   }
 
