@@ -203,6 +203,8 @@ export interface PollerOptions {
   pageLimit?: number;
   maxPages?: number;
   maxBackoffMs?: number;
+  /** Load recent entries on first contact for aggregate counters. Zero preserves warm-up-only behavior. */
+  initialWindowMs?: number;
 }
 
 const SEEN_LIMIT = 4000;
@@ -308,17 +310,30 @@ export class Poller {
     const { pageLimit = 200, maxPages = 10 } = this.options;
 
     if (this.watermark === null) {
-      // First contact: note where the log ends and emit nothing.
-      const page = await this.source.fetchQueryLog(pageLimit);
+      // First contact: seed the in-memory window with recent entries, never older history.
+      const initialWindowMs = Math.max(0, this.options.initialWindowMs ?? 0);
+      const cutoff = BigInt(Math.max(0, Date.now() - initialWindowMs)) * 1_000_000n;
+      const initial: RawEntry[] = [];
       let newest = 0n;
-      for (const e of page.data) {
-        const ns = parseTimeNs(e.time);
-        if (ns === null) continue;
-        if (ns > newest) newest = ns;
-        this.remember(entryKey(e));
+      let olderThan: string | undefined;
+      for (let page = 0; page < (initialWindowMs > 0 ? maxPages : 1); page++) {
+        const res = await this.source.fetchQueryLog(pageLimit, olderThan);
+        let reachedCutoff = false;
+        for (const e of res.data) {
+          const ns = parseTimeNs(e.time);
+          if (ns === null) continue;
+          if (ns > newest) newest = ns;
+          if (initialWindowMs > 0 && ns < cutoff) { reachedCutoff = true; continue; }
+          initial.push(e);
+        }
+        const last = res.data[res.data.length - 1];
+        olderThan = res.oldest || last?.time;
+        if (reachedCutoff || res.data.length < pageLimit || !olderThan) break;
       }
+      initial.reverse();
+      for (const e of initial) this.remember(entryKey(e));
       this.watermark = newest;
-      return [];
+      return initial;
     }
 
     const fresh: RawEntry[] = [];
