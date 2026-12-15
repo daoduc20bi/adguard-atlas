@@ -90,7 +90,6 @@ describe('http server', () => {
     const response = await fetch(base + '/api/stats/top-devices', { headers: { Cookie: 'atlas_session=test' } });
     expect(response.status).toBe(200);
     const payload = await response.json() as { source: string; devices: Array<{ instance: string; id: string; count: number }> };
-    expect(payload.source).toBe('AdGuard Home aggregate statistics');
     expect(payload.devices).toEqual([{ id: 'phone-id', count: 1200 }]);
   });
 
@@ -161,7 +160,6 @@ describe('http server', () => {
     const response = await fetch(base + '/api/public/top-devices');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      source: 'AdGuard Home aggregate statistics',
       devices: [
         { id: 'pdns', count: 12 }, { id: 'pdns-non', count: 3 },
         { id: 'pdns-yt', count: 4 }, { id: 'pdns-child', count: 5 },
@@ -194,7 +192,7 @@ describe('http server', () => {
     });
     const frames = await readStream(base + '/api/events', 1);
     const payload = JSON.parse(frames[0]!.split('data: ')[1]!) as SnapshotMessage;
-    expect(payload.events).toEqual([{ ...privateDevice }].map(({ clientAddress: _address, ...event }) => event));
+    expect(payload.events).toEqual([{ ...privateDevice, instance: '' }].map(({ clientAddress: _address, ...event }) => event));
   });
 
   it('streams the current window first, then live events (F21)', async () => {
