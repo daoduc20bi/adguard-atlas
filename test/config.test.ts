@@ -31,7 +31,7 @@ describe('configuration (section 6)', () => {
       home: { lat: 52.2, lon: 21, label: 'Home' },
     });
     expect(c.instances).toEqual([
-      { index: 1, name: 'adguard.lan', url: 'https://adguard.lan:3000', user: 'atlas', password: 'pw', insecureTls: false },
+      { index: 1, name: 'dnscore1', legacyName: 'adguard.lan', url: 'https://adguard.lan:3000', user: 'atlas', password: 'pw', insecureTls: false },
     ]);
   });
 
@@ -51,8 +51,8 @@ describe('configuration (section 6)', () => {
       noFile,
     );
     expect(c.instances.map((i) => [i.name, i.url, i.insecureTls])).toEqual([
-      ['ghost', 'https://adguard.lan:3000', false],
-      ['10.0.0.2', 'https://10.0.0.2', true],
+      ['dnscore1', 'https://adguard.lan:3000', false],
+      ['dnscore2', 'https://10.0.0.2', true],
       ['10.0.0.7', 'http://10.0.0.7/agh', false],
     ]);
   });
