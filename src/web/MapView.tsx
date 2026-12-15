@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { AtlasEvent, ClientConfig, Destination } from '../shared/types';
 import { AtlasMap, type Padding } from './map/AtlasMap';
-import type { AtlasStore, Place, Selection, Theme } from './store';
+import { FEED_SIZE, type AtlasStore, type Place, type Selection, type Theme } from './store';
 
 interface Props {
   store: AtlasStore;
@@ -27,7 +27,18 @@ export function MapView({ store, config, padding, places, selection, paused, the
     });
     map.current = instance;
     const stop = store.onLive((e) => instance.push(e));
+    let previousFilters = store.getSnapshot().filters;
+    const stopFilters = store.subscribe(() => {
+      const current = store.getSnapshot();
+      if (current.filters === previousFilters) return;
+      previousFilters = current.filters;
+      instance.clearAnimations();
+      // Re-seed in chronological order from exactly the same bounded feed shown
+      // beside the map; this prevents old-filter rays lingering after a filter change.
+      for (const event of current.view.feed.slice(0, FEED_SIZE).reverse()) instance.push(event);
+    });
     return () => {
+      stopFilters();
       stop();
       instance.destroy();
       map.current = null;
