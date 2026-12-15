@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { PublicDevices } from './PublicDevices';
 import { QUERY_CLASSES, type AtlasEvent, type QueryClass } from '../../shared/types';
 import { filtersActive, placeKey, type AtlasStore, type Row, type Snapshot } from '../store';
 import { CLASS_HINT, CLASS_LABEL, ClassGlyph, Domain, fmt, fmtCompact, fmtShare, fmtTime, Icon, whereOf } from './bits';
@@ -8,6 +9,7 @@ interface PanelProps {
   snap: Snapshot;
   windowMinutes: number;
   privacyForced: boolean;
+  publicMode?: boolean;
 }
 
 const width = (fraction: number) => ({ '--w': Math.max(0.02, fraction).toFixed(3) }) as CSSProperties;
@@ -73,7 +75,7 @@ function TopList({
   );
 }
 
-export function StatsPanel({ store, snap, windowMinutes, privacyForced }: PanelProps) {
+export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMode = false }: PanelProps) {
   const { view, filters } = snap;
   const seen = QUERY_CLASSES.reduce((sum, c) => sum + view.byClass[c], 0);
 
@@ -124,8 +126,10 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced }: PanelP
         </ul>
       </section>
 
+      {publicMode && <PublicDevices />}
+
       <TopList
-        title={`Top countries${view.countries > 0 ? ` · ${view.countries}` : ''}`}
+        title={`Top countries${view.countries > 0 ? ` · ${view.countries}` : ''}`
         rows={view.topCountries}
         hint="Show what is behind this country"
         render={(row) => (
@@ -146,13 +150,15 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced }: PanelP
           if (!snap.privacy && !row.key.startsWith('~')) store.setFilters({ text: row.key });
         }}
       />
-      <TopList
-        title="Top devices"
-        rows={view.topDevices}
-        hint="Filter the map to this device"
-        render={(row) => deviceLabel(store, row.label, snap, privacyForced)}
-        onPick={(row) => store.setFilters({ device: filters.device === row.key ? null : row.key })}
-      />
+      {!publicMode && (
+        <TopList
+          title="Top devices"
+          rows={view.topDevices}
+          hint="Filter the map to this device"
+          render={(row) => deviceLabel(store, row.label, snap, privacyForced)}
+          onPick={(row) => store.setFilters({ device: filters.device === row.key ? null : row.key })}
+        />
+      )}
     </aside>
   );
 }
