@@ -161,8 +161,8 @@ describe('http server', () => {
   });
 
   it('only streams exact ACL Client IDs to regular users; public IDs are not an implicit log grant', async () => {
-    const publicDevice: AtlasEvent = { ...sample, id: 'public', client: 'pdns', clientId: 'pdns' };
-    const privateDevice: AtlasEvent = { ...sample, id: 'private', client: 'phone', clientId: 'private-phone' };
+    const publicDevice: AtlasEvent = { ...sample, id: 'public', client: 'Shared display name', clientId: 'pdns' };
+    const privateDevice: AtlasEvent = { ...sample, id: 'private', client: 'Shared display name', clientId: 'private-phone' };
     const base = await start({
       role: 'user',
       events: [sample, publicDevice, privateDevice],
