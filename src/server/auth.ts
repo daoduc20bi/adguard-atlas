@@ -122,6 +122,13 @@ export class AuthStore {
     this.audit(actorId, allowed ? 'client.grant' : 'client.revoke', subjectId + ':' + instance + ':' + clientId);
   }
 
+  /** Rename stored ACL keys when an instance receives its stable display name. */
+  renameInstance(previousName: string, nextName: string): void {
+    if (!previousName || !nextName || previousName === nextName) return;
+    this.db.prepare('UPDATE OR IGNORE client_mapping SET instance=? WHERE instance=?').run(nextName, previousName);
+    this.db.prepare('DELETE FROM client_mapping WHERE instance=?').run(previousName);
+  }
+
   createOtp(telegramId: string): string | null {
     const user = this.db.prepare('SELECT active FROM users WHERE telegram_id=?').get(telegramId) as { active: number } | undefined;
     if (!user || user.active !== 1) return null;
