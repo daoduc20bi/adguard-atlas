@@ -250,6 +250,10 @@ export class AtlasStore {
 
   setFilters(patch: Partial<Filters>): void {
     const filters = { ...this.snapshot.filters, ...patch };
+    // Switching between the Admin multi-select and a single-device drill-down
+    // must never leave a stale selection with higher precedence.
+    if (Object.prototype.hasOwnProperty.call(patch, 'deviceIds')) filters.device = null;
+    else if (Object.prototype.hasOwnProperty.call(patch, 'device')) filters.deviceIds = [];
     this.set({ filters, view: this.compute(filters, this.snapshot.selection) });
   }
 
