@@ -13,7 +13,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** Small admin console. All authorization and validation remain server-side. */
-export function AdminPanel() {
+export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [users, setUsers] = useState<User[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [mappings, setMappings] = useState<Mapping[]>([]);
@@ -21,7 +21,6 @@ export function AdminPanel() {
   const [feedEnabled, setFeedEnabled] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(true);
   const [telegramId, setTelegramId] = useState('');
   const [role, setRole] = useState<'user' | 'admin'>('user');
   const [viewerId, setViewerId] = useState('');
@@ -61,11 +60,11 @@ export function AdminPanel() {
     void act(() => api('/api/admin/clients', { method: 'POST', body: JSON.stringify({ subjectId: mapSubject, instance, clientId, allowed: true }) }));
   };
 
-  if (!open) return <button type="button" className="admin-open" onClick={() => setOpen(true)}>Open admin console</button>;
+  if (!open) return null;
 
   return <section className="admin-panel" aria-label="Administration">
     <div className="admin-head"><div><span className="eyebrow">Access control</span><h2>Admin console</h2></div>
-      <button type="button" onClick={() => setOpen(false)} aria-label="Close admin console">Close</button>
+      <button type="button" onClick={onClose} aria-label="Close admin console">Close</button>
       <button type="button" disabled={busy} onClick={() => void act(async () => { await api('/api/admin/live-feed', { method: 'POST', body: JSON.stringify({ enabled: !feedEnabled }) }); })}>
         Live Feed: {feedEnabled ? 'ON' : 'OFF'}
       </button>
