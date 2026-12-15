@@ -11,6 +11,8 @@ export interface RawAnswer {
 export interface RawEntry {
   answer?: RawAnswer[] | null;
   client?: string;
+  /** Exact encrypted-DNS ClientID supplied by the client (DoH/DoT/DoQ). */
+  client_id?: string;
   client_info?: { name?: string } | null;
   question?: { name?: string; type?: string; class?: string } | null;
   reason?: string;
