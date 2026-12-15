@@ -158,7 +158,7 @@ export function StatsPanel({ store, snap, windowMinutes, privacyForced, publicMo
 
 // --- filters (F16) ------------------------------------------------------------
 
-function Filters({ store, snap, privacyForced }: PanelProps) {
+function Filters({ store, snap, privacyForced, adminMode = false }: PanelProps) {
   const { view, filters, privacy } = snap;
   const active = filtersActive(filters);
   return (
