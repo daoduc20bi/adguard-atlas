@@ -99,6 +99,7 @@ function filterEvents(events: AtlasEvent[], session: AuthSession, auth: AuthStor
     const visible = { ...event };
     // Authorized viewers may group by the exact ClientID; source IP stays server-side.
     delete visible.clientAddress;
+    if (session.role !== 'admin') visible.instance = '';
     return visible;
   });
 }
@@ -164,7 +165,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
               return grouped;
             }, new Map<string, number>()), ([id, count]) => ({ id, count }))
               .sort((a, b) => b.count - a.count);
-        send(res, 200, JSON.stringify({ source: 'AdGuard Home aggregate statistics', devices }), 'application/json; charset=utf-8');
+        send(res, 200, JSON.stringify({ devices }), 'application/json; charset=utf-8');
       } catch {
         send(res, 503, 'Aggregate statistics unavailable');
       }
