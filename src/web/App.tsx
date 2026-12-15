@@ -169,6 +169,7 @@ export function App({ store, config, initialUrl, startSource }: Props) {
         paused={snap.paused}
         theme={snap.theme}
         labels={labels}
+        publicMode={isPublic}
       />
       <div className="vignette" aria-hidden />
       {kiosk ? (
