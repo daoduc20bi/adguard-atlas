@@ -46,6 +46,12 @@ describe('Telegram OTP authentication and ACL', () => {
       { subjectId: '22222', instance: 'primary', clientId: 'pdns' },
       { subjectId: '22222', instance: 'secondary', clientId: 'pdns-non' },
     ]);
+    store.renameInstance('primary', 'dnscore1');
+    store.renameInstance('secondary', 'dnscore2');
+    expect(store.allowedClients(viewer)).toEqual([
+      { subjectId: '22222', instance: 'dnscore1', clientId: 'pdns' },
+      { subjectId: '22222', instance: 'dnscore2', clientId: 'pdns-non' },
+    ]);
     store.setGrant('33333', '22222', false, '12345');
     expect(store.allowedClients(viewer)).toEqual([]);
   });
