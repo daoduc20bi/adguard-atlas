@@ -67,11 +67,11 @@ export class AdGuardClient {
     }
     const result: Record<string, number> = {};
     for (const id of publicIds) result[id] = 0;
+    // AdGuard client names are labels and may group multiple independent IDs.
+    // Attribute counters to each exact configured ID instead of aggregating by name.
     for (const client of clientList.clients ?? []) {
-      const name = client.name?.trim() ?? '';
-      if (!Object.hasOwn(result, name)) continue;
-      for (const address of new Set([...(client.ids ?? []), ...(client.ip_addrs ?? [])])) {
-        result[name] = (result[name] ?? 0) + (byAddress.get(address) ?? 0);
+      for (const id of new Set([...(client.ids ?? []), ...(client.ip_addrs ?? [])])) {
+        if (Object.hasOwn(result, id)) result[id] = (result[id] ?? 0) + (byAddress.get(id) ?? 0);
       }
     }
     return result;
