@@ -32,7 +32,7 @@ export function AggregateTopDevices() {
             : <ol className="bars">
               {devices.map((device) => (
                 <li key={device.instance + ':' + device.id}>
-                  <div className="bar" style={{ '--bar-width': `${Math.max(0, Math.min(100, device.count / max * 100))}%` } as React.CSSProperties}>
+                  <div className="bar" style={{ '--w': Math.max(0, Math.min(1, device.count / max)) } as CSSProperties}>
                     <span className="bar-label mono">{device.id}<small className="aggregate-instance"> · {device.instance}</small></span>
                     <span className="bar-count">{number.format(device.count)}</span>
                   </div>
