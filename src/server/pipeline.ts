@@ -44,7 +44,7 @@ export class Pipeline {
         instance,
         client: masker ? masker.device(device) : device,
         // Identity is the exact ClientID sent by encrypted DNS clients, never the display name.
-        clientId: entry.client_id?.trim() || '',
+        clientId: entry.client_id?.trim() || entry.client?.trim() || '',
         clientAddress: entry.client?.trim() || '',
         domain: masker ? masker.domain(domain) : domain,
         qtype: entry.question?.type ?? '',
