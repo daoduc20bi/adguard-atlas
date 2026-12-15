@@ -166,7 +166,7 @@ export function App({ store, config, initialUrl, startSource }: Props) {
           <input id="atlas-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={otp} onChange={(e) => setOtp(e.target.value)} required />
           {authError && <p className="auth-error" role="alert">{authError}</p>}
           <button type="submit" disabled={authBusy || otp.length !== 8}>{authBusy ? 'Verifying…' : 'Sign in'}</button>
-          <small>OTP có hiệu lực 15 phút, dùng một lần. Phiên đăng nhập cũng hết hạn sau 15 phút.</small>
+          <small>OTP có hiệu lực 15 phút và chỉ dùng một lần. Sau khi đăng nhập, phiên được giữ trong trình duyệt hiện tại và tự mất khi đóng trình duyệt hoặc bấm Sign out.</small>
         </>}
       </form>
     </main>;
