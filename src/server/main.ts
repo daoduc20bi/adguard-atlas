@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { APP_VERSION, type ClientConfig, type ServerStatus } from '../shared/types';
 import { AdGuardClient, Poller } from './adguard';
+import { aggregatePublicStats } from './aggregate';
 import { ConfigError, loadConfig, type Config } from './config';
 import { MmdbLocator } from './geoip';
 import { createAppServer } from './http';
@@ -69,7 +70,6 @@ async function main(): Promise<void> {
   const pollers: Poller[] = [];
   const aghClients = config.instances.map((instance) => new AdGuardClient(instance));
   const publicIds = ['pdns', 'pdns-non', 'pdns-yt', 'pdns-child'];
-  let pollingActive = false;
   const status = (): ServerStatus => ({
     instances: pollers.map((p) => p.currentStatus),
     geoip: geo !== undefined,
@@ -82,6 +82,7 @@ async function main(): Promise<void> {
     auth,
     telegram,
     trustProxyHeaders: config.trustProxyHeaders,
+    publicAggregateStats: () => aggregatePublicStats(window.snapshot(), config.windowMinutes),
     aggregateTopDevices: async () => {
       const perInstance = await Promise.all(aghClients.map((client) => client.fetchAllTopDeviceCounts()));
       return perInstance.flatMap((counts, index) => Object.entries(counts).map(([id, count]) => ({
@@ -91,18 +92,6 @@ async function main(): Promise<void> {
     publicTopDevices: async () => {
       const perInstance = await Promise.all(aghClients.map((client) => client.fetchTopDeviceCounts(publicIds)));
       return Object.fromEntries(publicIds.map((id) => [id, perInstance.reduce((sum, counts) => sum + (counts[id] ?? 0), 0)]));
-    },
-    onAuthorizedStreamsChanged: (count) => {
-      if (count > 0 && !pollingActive) {
-        pollingActive = true;
-        for (const poller of pollers) poller.start();
-        log.info('authorized viewer connected; query-log polling enabled');
-      } else if (count === 0 && pollingActive) {
-        pollingActive = false;
-        for (const poller of pollers) poller.stop();
-        window.clear();
-        log.info('no authorized viewers; query-log polling stopped and in-memory window cleared');
-      }
     },
     health: () => ({
       status: 'ok',
@@ -118,7 +107,6 @@ async function main(): Promise<void> {
       name: instance.name,
       intervalMs: config.pollIntervalMs,
       onEntries: (entries) => {
-        if (!pollingActive) return;
         const events = pipeline.process(instance.name, entries);
         if (events.length === 0) return;
         window.push(events);
@@ -133,7 +121,11 @@ async function main(): Promise<void> {
     pollers.push(poller);
   }
 
-  listen(app, config.port, `OTP-protected Atlas; polling is idle until an authorized viewer connects`, () => {
+  // Public aggregate counters require server-side aggregation even when no authenticated
+  // Live Feed viewer is connected. Raw query events remain server-side unless ACL-filtered.
+  for (const poller of pollers) poller.start();
+
+  listen(app, config.port, `OTP-protected Atlas; aggregate query-log polling active`, () => {
     for (const p of pollers) p.stop();
     window.clear();
     auth.close();
