@@ -194,6 +194,7 @@ function Filters({ store, snap, privacyForced, adminMode = false }: PanelProps) 
                 </option>
               ))}
             </select>
+            <small>Ctrl/⌘ + click to select multiple; clear all selections to show all IDs.</small>
           </label>
         ) : (
           <label className="field field-select" data-active={filters.device !== null}>
