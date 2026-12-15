@@ -36,13 +36,14 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>>; allowed?: Array<{ subjectId: string; instance: string; clientId: string }> } = {}): Promise<string> {
+async function start(options: { demo?: boolean; maxStreamClients?: number; role?: 'admin' | 'user'; events?: AtlasEvent[]; publicTopDevices?: () => Promise<Record<string, number>>; aggregateTopDevices?: () => Promise<Array<{ instance: string; id: string; count: number }>>; allowed?: Array<{ subjectId: string; instance: string; clientId: string }> } = {}): Promise<string> {
   const snapshot = (): SnapshotMessage => ({ now: 123, events: options.events ?? [sample], status: { instances: [], geoip: true } });
   app = createAppServer({
     staticDir: dir,
     clientConfig: options.demo ? { ...clientConfig, mode: 'demo' } : clientConfig,
     stream: options.demo ? undefined : { snapshot },
     publicTopDevices: options.publicTopDevices,
+    aggregateTopDevices: options.aggregateTopDevices,
     health: () => ({ status: 'ok', instances: [{ name: 'dnscore1' }, { name: 'dnscore2' }] }),
     maxStreamClients: options.maxStreamClients,
     auth: { getSession: (token: string | undefined) => token === 'test' ? { telegramId: '12345', role: options.role ?? 'admin', expiresAt: Date.now() + 60_000 } : null, pruneExpired: () => {}, allowedClients: () => options.allowed ?? [] } as unknown as AuthStore,
@@ -75,6 +76,29 @@ function readStream(url: string, frames: number, onOpen?: () => void): Promise<s
 }
 
 describe('http server', () => {
+  it('serves AdGuard aggregate Top Devices and applies exact ClientID ACLs', async () => {
+    const aggregateTopDevices = async () => [
+      { instance: 'dnscore1', id: 'phone-id', count: 1200 },
+      { instance: 'dnscore1', id: 'laptop-id', count: 900 },
+      { instance: 'dnscore2', id: 'phone-id', count: 700 },
+    ];
+    const base = await start({
+      role: 'user',
+      aggregateTopDevices,
+      allowed: [{ subjectId: '12345', instance: 'dnscore1', clientId: 'phone-id' }],
+    });
+    const response = await fetch(base + '/api/stats/top-devices', { headers: { Cookie: 'atlas_session=test' } });
+    expect(response.status).toBe(200);
+    const payload = await response.json() as { source: string; devices: Array<{ instance: string; id: string; count: number }> };
+    expect(payload.source).toBe('AdGuard Home aggregate statistics');
+    expect(payload.devices).toEqual([{ instance: 'dnscore1', id: 'phone-id', count: 1200 }]);
+  });
+
+  it('requires an authenticated session for aggregate Top Devices', async () => {
+    const base = await start({ aggregateTopDevices: async () => [] });
+    expect((await fetch(base + '/api/stats/top-devices')).status).toBe(401);
+  });
+
   it('answers /healthz', async () => {
     const base = await start();
     const res = await fetch(base + '/healthz');
