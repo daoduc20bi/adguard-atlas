@@ -26,19 +26,28 @@ const store = new AtlasStore(windowMs, {
 // F23: the only place that knows where events come from.
 const source: EventSourceAdapter = config.mode === 'demo' ? createDemoSource(windowMs) : createSseSource();
 
-source.start({
-  onSnapshot: (events, status, now) => {
-    store.reset(events, now);
-    store.setStatus(status);
-  },
-  onEvents: (events) => store.ingest(events),
-  onStatus: (status) => store.setStatus(status),
-  onConnection: (state) => store.setConnection(state),
-});
+let sourceStarted = false;
+const startSource = () => {
+  if (sourceStarted) return;
+  sourceStarted = true;
+  source.start({
+    onSnapshot: (events, status, now) => {
+      store.reset(events, now);
+      store.setStatus(status);
+    },
+    onEvents: (events) => store.ingest(events),
+    onStatus: (status) => store.setStatus(status),
+    onConnection: (state) => store.setConnection(state),
+  });
+};
+
+// Demo is synthetic and needs no authentication. Live mode starts polling only
+// after the browser has an authenticated Client/Admin session.
+if (config.mode === 'demo') startSource();
 store.start();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App store={store} config={config} initialUrl={url} />
+    <App store={store} config={config} initialUrl={url} startSource={startSource} />
   </StrictMode>,
 );
