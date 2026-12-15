@@ -49,7 +49,7 @@ export class TelegramBot {
     this.lastIssued.set(id, now);
     const code = this.options.auth.createOtp(id);
     const text = code
-      ? \`AdGuard Atlas login code: \${code}\nValid for 15 minutes. Single use. Do not share this code.\`
+      ? \`DUC DNS login code: \${code}\nValid for 15 minutes. Single use. Do not share this code.\`
       : 'This Telegram account is not registered or has been disabled. Contact the administrator.';
     await this.sendMessage(String(chatId), text);
     return { status: 200, body: 'OK' };
