@@ -170,7 +170,7 @@ describe('http server', () => {
     });
     const frames = await readStream(base + '/api/events', 1);
     const payload = JSON.parse(frames[0]!.split('data: ')[1]!) as SnapshotMessage;
-    expect(payload.events).toEqual([{ ...privateDevice, clientId: undefined }].map(({ clientId: _id, clientAddress: _address, ...event }) => event));
+    expect(payload.events).toEqual([{ ...privateDevice }].map(({ clientAddress: _address, ...event }) => event));
   });
 
   it('streams the current window first, then live events (F21)', async () => {
