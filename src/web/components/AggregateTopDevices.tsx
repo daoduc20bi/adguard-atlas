@@ -26,8 +26,8 @@ export function AggregateTopDevices() {
   return (
     <section className="block aggregate-top-devices">
       <h3 className="eyebrow">Top devices</h3>
-      {state === 'loading' ? <p className="empty">Loading AdGuard statistics…</p>
-        : state === 'error' ? <p className="empty">AdGuard aggregate statistics unavailable.</p>
+      {state === 'loading' ? <p className="empty">Loading device statistics…</p>
+        : state === 'error' ? <p className="empty">Aggregate device statistics unavailable.</p>
           : devices.length === 0 ? <p className="empty">No aggregate device statistics.</p>
             : <ol className="bars">
               {devices.map((device) => (
@@ -39,7 +39,7 @@ export function AggregateTopDevices() {
                 </li>
               ))}
             </ol>}
-      <p className="aggregate-note">Counts from AdGuard Home aggregate statistics, not Atlas’ rolling 15-minute window.</p>
+      <p className="aggregate-note">Aggregate counts; not Atlas’ rolling 15-minute window.</p>
     </section>
   );
 }
