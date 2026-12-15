@@ -95,7 +95,17 @@ export function TopBar({
   snap,
   config,
   onKiosk,
-}: ChromeProps & { onKiosk: () => void }) {
+  authRole,
+  onLogin,
+  onAdminConsole,
+  onSignOut,
+}: ChromeProps & {
+  onKiosk: () => void;
+  authRole: 'user' | 'admin' | null;
+  onLogin: () => void;
+  onAdminConsole: () => void;
+  onSignOut: () => void;
+}) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -155,6 +165,14 @@ export function TopBar({
           <Icon name="expand" />
         </button>
       </div>
+      {config.mode === 'live' && (
+        <div className="account-actions">
+          {authRole === 'admin' && <button type="button" onClick={onAdminConsole}>Open Admin Console</button>}
+          {authRole !== null
+            ? <button type="button" onClick={onSignOut}>Sign out</button>
+            : <button type="button" onClick={onLogin}>Login</button>}
+        </div>
+      )}
     </header>
   );
 }
