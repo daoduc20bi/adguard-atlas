@@ -182,6 +182,7 @@ function Filters({ store, snap, privacyForced, adminMode = false }: PanelProps) 
           <label className="field field-select" data-active={filters.deviceIds.length > 0}>
             <select
               multiple
+              size={5}
               value={filters.deviceIds}
               aria-label="Client IDs (select multiple)"
               title="Choose one or more Client IDs; leave empty for all"
