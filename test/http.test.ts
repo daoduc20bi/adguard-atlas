@@ -249,6 +249,43 @@ describe('http server', () => {
     expect(frames[2]).toContain('event: status');
   });
 
+  it('pauses only event delivery when Live Feed is OFF and resumes on the same SSE connection', async () => {
+    const base = await start();
+    let received = '';
+    const req = http.get(base + '/api/events', { headers: { Cookie: 'atlas_session=test' } }, (res) => {
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => { received += chunk; });
+    });
+    await new Promise<void>((resolve) => {
+      const check = () => received.includes('event: snapshot') ? resolve() : setTimeout(check, 5);
+      check();
+    });
+    expect(app!.clientCount()).toBe(1);
+
+    const toggle = async (enabled: boolean) => fetch(base + '/api/admin/live-feed', {
+      method: 'POST', headers: { Cookie: 'atlas_session=test', 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    expect((await toggle(false)).status).toBe(200);
+    expect(app!.clientCount()).toBe(1);
+    const pausedEvent: AtlasEvent = { ...sample, id: 'paused-event' };
+    app!.broadcast('events', [pausedEvent]);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(received).not.toContain('paused-event');
+
+    expect((await toggle(true)).status).toBe(200);
+    const resumedEvent: AtlasEvent = { ...sample, id: 'resumed-event' };
+    const resumed = new Promise<void>((resolve) => {
+      const check = () => received.includes('resumed-event') ? resolve() : setTimeout(check, 5);
+      check();
+    });
+    app!.broadcast('events', [resumedEvent]);
+    await resumed;
+    expect(received).toContain('resumed-event');
+    expect(app!.clientCount()).toBe(1);
+    req.destroy();
+  });
+
   it('limits the number of open streams', async () => {
     const base = await start({ maxStreamClients: 1 });
     await new Promise<void>((resolve) => {
