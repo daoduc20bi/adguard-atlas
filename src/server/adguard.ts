@@ -65,7 +65,7 @@ export class AdGuardClient {
         if (typeof count === 'number' && Number.isFinite(count)) byAddress.set(address, (byAddress.get(address) ?? 0) + count);
       }
     }
-    const result: Record<string, number> = {};
+    const result: Record<string, number> = Object.fromEntries(byAddress);
     for (const client of clientList.clients ?? []) {
       for (const id of new Set([...(client.ids ?? []), ...(client.ip_addrs ?? [])])) {
         result[id] = (result[id] ?? 0) + (byAddress.get(id) ?? 0);
