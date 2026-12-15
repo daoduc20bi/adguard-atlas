@@ -11,6 +11,7 @@ interface PanelProps {
   windowMinutes: number;
   privacyForced: boolean;
   publicMode?: boolean;
+  adminMode?: boolean;
 }
 
 const width = (fraction: number) => ({ '--w': Math.max(0.02, fraction).toFixed(3) }) as CSSProperties;
@@ -191,7 +192,7 @@ function Filters({ store, snap, privacyForced }: PanelProps) {
             ))}
           </select>
         </label>
-        {view.instances.length > 1 && (
+        {adminMode && view.instances.length > 1 && (
           <label className="field field-select" data-active={filters.instance !== null}>
             <select
               value={filters.instance ?? ''}
