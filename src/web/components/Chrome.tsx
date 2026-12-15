@@ -260,16 +260,10 @@ export function Footer({ store, snap, config }: ChromeProps) {
       </p>
       <p className="credits">
         {config.mode === 'live' && (
-          <>
-            <a href="https://db-ip.com" target="_blank" rel="noreferrer noopener">
-              IP geolocation by DB-IP
-            </a>
-            <span aria-hidden> · </span>
-          </>
+          <a href="https://db-ip.com" target="_blank" rel="noreferrer noopener">
+            IP geolocation by DB-IP
+          </a>
         )}
-        <a href={REPO_URL} target="_blank" rel="noreferrer noopener">
-          AdGuard Atlas {config.version}
-        </a>
       </p>
     </footer>
   );
