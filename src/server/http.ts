@@ -159,7 +159,9 @@ export function createAppServer(options: AppServerOptions): AppServer {
       return;
     }
     if (path === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) {
-      const health = options.health();\n      if (health && typeof health === 'object') delete (health as Record<string, unknown>).instances;\n      send(res, 200, JSON.stringify(health), 'application/json; charset=utf-8'); return;
+      const health = options.health();
+      if (health && typeof health === 'object') delete (health as Record<string, unknown>).instances;
+      send(res, 200, JSON.stringify(health), 'application/json; charset=utf-8'); return;
     }
     if (path === '/telegram/webhook' && req.method === 'POST' && options.telegram) {
       try { const result = await options.telegram.handle(req, await readBody(req)); send(res, result.status, result.body); }
