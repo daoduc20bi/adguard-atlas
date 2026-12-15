@@ -323,7 +323,9 @@ export class Poller {
           const ns = parseTimeNs(e.time);
           if (ns === null) continue;
           if (ns > newest) newest = ns;
-          if (initialWindowMs > 0 && ns < cutoff) { reachedCutoff = true; continue; }
+          this.remember(entryKey(e));
+          if (initialWindowMs <= 0) continue;
+          if (ns < cutoff) { reachedCutoff = true; continue; }
           initial.push(e);
         }
         const last = res.data[res.data.length - 1];
@@ -331,7 +333,6 @@ export class Poller {
         if (reachedCutoff || res.data.length < pageLimit || !olderThan) break;
       }
       initial.reverse();
-      for (const e of initial) this.remember(entryKey(e));
       this.watermark = newest;
       return initial;
     }
