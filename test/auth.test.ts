@@ -56,6 +56,27 @@ describe('Telegram OTP authentication and ACL', () => {
     expect(store.allowedClients(viewer)).toEqual([]);
   });
 
+  it('prevents self-disable and protects the last active administrator', () => {
+    const store = createStore();
+    expect(() => store.removeUser('12345', '12345')).toThrow('You cannot disable your own account');
+    expect(() => store.setUserRole('12345', 'user', '12345')).toThrow('Cannot demote the last active administrator');
+    expect(() => store.removeUser('12345', '99999')).toThrow('Cannot disable the last active administrator');
+    store.addUser('22222', 'admin', '12345');
+    store.setUserRole('12345', 'user', '22222');
+    expect(store.listUsers().find(user => user.telegramId === '12345')?.role).toBe('user');
+    store.removeUser('12345', '22222');
+    expect(store.listUsers().find(user => user.telegramId === '12345')?.active).toBe(false);
+  });
+
+  it('allows role changes but never demotes the last active administrator', () => {
+    const store = createStore();
+    store.addUser('22222', 'user', '12345');
+    store.setUserRole('22222', 'admin', '12345');
+    expect(store.listUsers().find(user => user.telegramId === '22222')?.role).toBe('admin');
+    store.setUserRole('22222', 'user', '12345');
+    expect(store.listUsers().find(user => user.telegramId === '22222')?.role).toBe('user');
+  });
+
   it('revokes active sessions when a Telegram user is disabled', () => {
     const store = createStore();
     const code = store.createOtp('12345')!;
