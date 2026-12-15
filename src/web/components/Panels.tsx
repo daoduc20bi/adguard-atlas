@@ -178,20 +178,38 @@ function Filters({ store, snap, privacyForced, adminMode = false }: PanelProps) 
         </label>
       )}
       <div className="filter-row">
-        <label className="field field-select" data-active={filters.device !== null}>
-          <select
-            value={filters.device ?? ''}
-            aria-label="Device"
-            onChange={(e) => store.setFilters({ device: e.target.value || null })}
-          >
-            <option value="">All devices</option>
-            {view.devices.map((d) => (
-              <option key={d} value={d}>
-                {deviceLabel(store, d, snap, privacyForced)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {adminMode ? (
+          <label className="field field-select" data-active={filters.deviceIds.length > 0}>
+            <select
+              multiple
+              value={filters.deviceIds}
+              aria-label="Client IDs (select multiple)"
+              title="Choose one or more Client IDs; leave empty for all"
+              onChange={(e) => store.setFilters({ device: null, deviceIds: Array.from(e.target.selectedOptions, option => option.value) })}
+            >
+              {view.devices.map((d) => (
+                <option key={d} value={d}>
+                  {deviceLabel(store, d, snap, privacyForced)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="field field-select" data-active={filters.device !== null}>
+            <select
+              value={filters.device ?? ''}
+              aria-label="Device"
+              onChange={(e) => store.setFilters({ device: e.target.value || null, deviceIds: [] })}
+            >
+              <option value="">All devices</option>
+              {view.devices.map((d) => (
+                <option key={d} value={d}>
+                  {deviceLabel(store, d, snap, privacyForced)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {adminMode && view.instances.length > 1 && (
           <label className="field field-select" data-active={filters.instance !== null}>
             <select
