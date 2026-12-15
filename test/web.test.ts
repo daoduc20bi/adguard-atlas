@@ -188,6 +188,9 @@ describe('store', () => {
     store.setFilters({ deviceIds: ['phone-id', 'tablet-id'], device: null });
     expect(store.getSnapshot().view.total).toBe(2);
     expect(store.getSnapshot().view.feed.map(event => event.clientId).sort()).toEqual(['phone-id', 'tablet-id']);
+    store.setFilters({ device: 'laptop-id' });
+    expect(store.getSnapshot().view.total).toBe(1);
+    expect(store.getSnapshot().filters.deviceIds).toEqual([]);
   });
 
   it('matches every word of the text against the domain or the device (F16)', () => {
