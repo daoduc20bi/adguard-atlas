@@ -14,6 +14,8 @@ export class EventWindow {
 
   push(batch: AtlasEvent[], now = Date.now()): void {
     for (const e of batch) this.events.push(e);
+    // Multiple resolver pollers complete independently; keep the shared window time-ordered.
+    this.events.sort((a, b) => a.t - b.t);
     this.prune(now);
   }
 
