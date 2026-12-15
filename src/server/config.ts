@@ -119,7 +119,7 @@ function instances(env: Env, readFile: ReadFile): InstanceConfig[] {
     }
     result.push({
       index,
-      name: env[`${prefix}NAME`]?.trim() || url.hostname,
+      name: index === 1 ? 'dnscore1' : index === 2 ? 'dnscore2' : (env[`${prefix}NAME`]?.trim() || url.hostname),
       url: (url.origin + url.pathname).replace(/\/+$/, ''),
       user,
       password,
