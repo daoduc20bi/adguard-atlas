@@ -136,8 +136,8 @@ export function App({ store, config, initialUrl, startSource }: Props) {
 
   const padding = bare ? PADDING.bare : kiosk ? PADDING.kiosk : wide ? PADDING.wide : PADDING.narrow;
   const labels = kiosk ? 12 : wide ? 8 : 4;
-  const panel = { store, snap, windowMinutes: config.windowMinutes, privacyForced: config.privacyForced };
-  const issues = problems(snap, config);
+  const panel = { store, snap, windowMinutes: config.windowMinutes, privacyForced: config.privacyForced, adminMode: authRole === 'admin' };
+  const issues = config.mode === 'demo' || authRole === 'admin' ? problems(snap, config) : [];
 
   const isPublic = config.mode === 'live' && authState !== 'ready';
   if (isPublic && showLogin) {
