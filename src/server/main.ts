@@ -103,7 +103,6 @@ async function main(): Promise<void> {
       version: APP_VERSION,
       uptimeSeconds: uptime(startedAt),
       geoip: geo !== undefined,
-      instances: pollers.map((p) => ({ name: p.currentStatus.name, state: p.currentStatus.state })),
     }),
   });
 
