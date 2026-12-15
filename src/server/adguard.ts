@@ -214,9 +214,9 @@ function entryKey(e: RawEntry): string {
 }
 
 /**
- * F3 / F5. AdGuard Home has no streaming API, so the query log is polled. The first
- * successful poll only records where the log currently ends ("now"); after that
- * each poll walks back from the newest entry until it meets something already seen.
+ * F3 / F5. AdGuard Home has no streaming API, so the query log is polled. When an
+ * initial window is configured, the first poll seeds recent entries; subsequent polls
+ * walk back from the newest entry until they meet something already seen.
  */
 export class Poller {
   private watermark: bigint | null = null;
