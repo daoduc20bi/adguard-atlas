@@ -10,7 +10,9 @@ export interface AuthSession {
 }
 
 const OTP_TTL_MS = 15 * 60_000;
-const SESSION_TTL_MS = 15 * 60_000;
+// Server-side safety cap; the browser receives a session cookie (no Max-Age),
+// so normal browser exit discards the credential while active browser sessions continue.
+const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
 
 function validTelegramId(value: string): boolean {
   return /^\d{5,20}$/.test(value);
@@ -69,9 +71,8 @@ export class AuthStore {
       CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
       CREATE INDEX IF NOT EXISTS idx_otp_expiry ON otp_challenges(expires_at);
     `);
-    // A restart invalidates all browser sessions and pending codes. No stale
-    // authentication survives a process restart.
-    this.db.exec('DELETE FROM sessions; DELETE FROM otp_challenges;');
+    // Keep valid sessions and pending OTP challenges across service restarts.
+    // Their own expires_at values remain authoritative.
     for (const id of adminIds) {
       if (validTelegramId(id)) this.addUser(id, 'admin', 'bootstrap');
     }
