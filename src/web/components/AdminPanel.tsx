@@ -82,9 +82,10 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
       <div className="admin-columns">
         <p>Users: <strong>{overview.users.active}</strong> active / {overview.users.disabled} disabled · {overview.users.admins} admins</p>
         <p>ACL grants: <strong>{overview.aclGrants}</strong> · Client mappings: <strong>{overview.clientMappings}</strong></p>
-        <p>Core: <strong>{overview.core.status ?? 'unknown'}</strong> · GeoIP: {overview.core.geoip ? 'ready' : 'unavailable'}</p>
+        <p>Atlas service: <strong>{overview.core.status ?? 'unknown'}</strong> · GeoIP: {overview.core.geoip ? 'ready' : 'unavailable'}{overview.core.uptimeSeconds !== undefined ? ' · uptime ' + Math.floor(overview.core.uptimeSeconds / 3600) + 'h' : ''}</p>
         <p>Live Feed: <strong>{feedEnabled ? 'ON' : 'OFF'}</strong> · OFF pauses event delivery only; Core polling and statistics continue.</p>
       </div>
+      <h4>Resolver status</h4>
       <ul className="admin-list">{(overview.core.instances ?? []).map(instance => <li key={instance.name}>
         <code>{instance.name}</code><span>{instance.state}{instance.message ? ' · ' + instance.message : ''}</span>
       </li>)}</ul>
