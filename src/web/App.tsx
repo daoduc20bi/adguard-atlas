@@ -196,7 +196,7 @@ export function App({ store, config, initialUrl, startSource }: Props) {
           </nav>
           {authRole === 'admin' && <AdminPanel open={adminOpen} onClose={() => setAdminOpen(false)} />}
           <StatsPanel {...panel} publicMode={isPublic} />
-          {!isPublic && <SidePanel {...panel} />
+          {!isPublic && <SidePanel {...panel} />}
           <Footer store={store} snap={snap} config={config} />
         </>
       )}
