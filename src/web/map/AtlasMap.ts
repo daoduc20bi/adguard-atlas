@@ -644,15 +644,42 @@ export class AtlasMap {
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+
+      // A prominent Vietnamese flag sits above each archipelago name.
+      // Drawn directly on the canvas so it remains crisp at every zoom/DPR.
+      const flagW = 28;
+      const flagH = 18;
+      const flagX = tx - flagW / 2;
+      const flagY = ty - 34;
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = this.palette.halo;
+      ctx.strokeRect(flagX - 1, flagY - 1, flagW + 2, flagH + 2);
+      ctx.fillStyle = '#da251d';
+      ctx.fillRect(flagX, flagY, flagW, flagH);
+
+      // Five-point yellow star, centered on the red field.
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+        const radius = i % 2 === 0 ? 6.2 : 2.7;
+        const sx = tx + Math.cos(angle) * radius;
+        const sy = flagY + flagH / 2 + Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#ffdf00';
+      ctx.fill();
+
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = this.palette.halo;
-      ctx.fillStyle = '#f6d58a';
-      ctx.font = `700 10px ${this.font}`;
+      ctx.fillStyle = '#ffe09a';
+      ctx.font = `800 11px ${this.font}`;
       ctx.strokeText(title, tx, ty - 5);
       ctx.fillText(title, tx, ty - 5);
-      ctx.font = `600 7.5px ${this.font}`;
-      ctx.strokeText('CHỦ QUYỀN VIỆT NAM', tx, ty + 7);
-      ctx.fillText('CHỦ QUYỀN VIỆT NAM', tx, ty + 7);
+      ctx.font = `700 8px ${this.font}`;
+      ctx.strokeText('CHỦ QUYỀN VIỆT NAM', tx, ty + 9);
+      ctx.fillText('CHỦ QUYỀN VIỆT NAM', tx, ty + 9);
     };
 
     // Label anchors are separate and close to each archipelago, not a shared
