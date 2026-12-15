@@ -131,9 +131,11 @@ export function createAppServer(options: AppServerOptions): AppServer {
     res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
     res.end(body);
   };
-  const cookie = (req: http.IncomingMessage, token: string, maxAge: number) => {
+  const cookie = (req: http.IncomingMessage, token: string, maxAge?: number) => {
     const secure = options.trustProxyHeaders === true && req.headers['x-forwarded-proto'] === 'https';
-    return `atlas_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+    // Omit Max-Age/Expires for login: this is a browser-session cookie and is
+    // discarded when the browser session ends. Logout explicitly expires it.
+    return `atlas_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict${maxAge === undefined ? '' : `; Max-Age=${maxAge}`}${secure ? '; Secure' : ''}`;
   };
   const sessionFor = (req: http.IncomingMessage) => {
     const token = parseCookies(req.headers.cookie).atlas_session;
@@ -249,7 +251,7 @@ export function createAppServer(options: AppServerOptions): AppServer {
         }
         failedOtp.delete(ip);
         send(res, 200, JSON.stringify({ telegramId: result.session.telegramId, role: result.session.role, expiresAt: result.session.expiresAt }),
-          'application/json; charset=utf-8', { 'Set-Cookie': cookie(req, result.token, 900) });
+          'application/json; charset=utf-8', { 'Set-Cookie': cookie(req, result.token) });
       } catch { send(res, 400, 'Bad request'); }
       return;
     }
